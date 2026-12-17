@@ -70,6 +70,7 @@ tr.sel td{background:#f5f8ff}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--blue)}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
 .toolbar>label{flex:0 1 200px}.toolbar>label.grow{flex:1 1 260px}
+.pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pages{display:flex;gap:4px;flex-wrap:wrap}.pages button{height:30px;min-width:34px;padding:0 10px}.pages button[aria-current=page]{background:var(--ink);color:#fff}
 .toast{position:fixed;right:20px;bottom:20px;z-index:60;border-radius:10px;padding:10px 14px;font-weight:600;box-shadow:0 8px 24px #0002;max-width:420px}
 .toast small{display:block;font-weight:400}
 .ok{background:var(--ok-bg);color:var(--ok)}.err{background:var(--err-bg);color:var(--err)}.warn{background:var(--warn-bg);color:var(--warn)}
@@ -139,7 +140,9 @@ tr.sel td{background:#f5f8ff}
   <label>Produit<select id="uProd"></select></label>
   <label>Statut<select id="uSt"><option value="stock">En stock</option><option value="sorti">Sortis</option><option value="perdu">Hors service ou manquants</option><option value="">Tous</option></select></label>
   <label>N° de série<select id="uSn"><option value="">Tous</option><option value="1">Avec n° de série</option><option value="0">Sans n° de série</option></select></label>
+  <label style="flex:0 1 130px">Par page<select id="uPer"><option>50</option><option selected>100</option><option>250</option><option value="0">Tout</option></select></label>
  </div>
+ <div class="pager" style="margin-bottom:10px"><p class="hint" id="uInfo" style="font-size:13px;color:var(--ink)"></p><span class="sp"></span><span class="pages" id="uPages"></span></div>
  <div class="card" id="bulk" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:10px 12px">
   <b id="bulkN"></b><span class="sp"></span>
   <button id="bBulkOut">Sortir vers…</button><button id="bBulkBack">Remettre en stock</button><button id="bBulkLost">Hors service / manquant</button><button class="danger" id="bBulkDel">Supprimer</button><button id="bBulkNone">Désélectionner</button>
@@ -148,7 +151,7 @@ tr.sel td{background:#f5f8ff}
   <th style="width:32px"><input type="checkbox" id="uAll" aria-label="Tout sélectionner" style="height:16px;width:16px;box-shadow:none"></th>
   <th>N° de série</th><th>Produit</th><th>Statut</th><th>BL ou commande</th><th>Destination</th><th>Entrée</th><th>Sortie</th>
  </tr></thead><tbody id="unitBody"></tbody></table></div></div>
- <div class="row" style="margin-top:8px;align-items:center"><p class="hint" id="uInfo"></p><span class="sp"></span><button id="uPrev">Précédent</button><button id="uNext">Suivant</button></div>
+ <div class="pager" style="margin-top:10px"><p class="hint" id="uInfo2"></p><span class="sp"></span><span class="pages" id="uPages2"></span></div>
 </section>
 
 <section id="v-moves" hidden>
@@ -371,26 +374,29 @@ document.addEventListener('click',e=>{const r=e.target.closest('tr[data-p]');if(
 ['sQ','sSup','sShow'].forEach(i=>$(i).addEventListener('input',render));
 
 /* équipements */
-let uPage=0;const PER=100,sel=new Set();
+let uPage=0;const sel=new Set();
+const perPage=()=>{const v=parseInt($('uPer').value,10);return v>0?v:Infinity};
 function unitRows(){
  const q=$('uQ').value.trim().toLowerCase(),pid=$('uProd').value,st=$('uSt').value,sn=$('uSn').value;
  return Object.values(U).filter(u=>(!pid||u.produit_id===pid)&&(!st||u.statut===st)&&(!sn||(sn==='1'?!!u.serial:!u.serial))&&(!q||[u.serial,nameOf(u.produit_id),u.ref,u.destination].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>String(b.entre_le||'').localeCompare(String(a.entre_le||'')));
 }
 function renderUnits(){
- const R=unitRows(),pages=Math.max(1,Math.ceil(R.length/PER));uPage=Math.min(uPage,pages-1);
- const V=R.slice(uPage*PER,uPage*PER+PER);
+ const PER=perPage(),R=unitRows(),pages=Math.max(1,Math.ceil(R.length/PER));uPage=Math.min(uPage,pages-1);
+ const V=PER===Infinity?R:R.slice(uPage*PER,uPage*PER+PER);
  $('unitBody').innerHTML=V.map(u=>{const s=ST[u.statut]||[u.statut,'t-mute'];return'<tr class="'+(sel.has(u.id)?'sel':'')+'"><td><input type="checkbox" data-u="'+esc(u.id)+'" '+(sel.has(u.id)?'checked':'')+' aria-label="Sélectionner" style="height:16px;width:16px;box-shadow:none"></td><td class="mono">'+(u.serial?esc(u.serial):'<span class="hint">sans n° de série</span>')+'</td><td>'+esc(nameOf(u.produit_id))+'</td><td><span class="tag '+s[1]+'">'+esc(s[0])+'</span></td><td>'+esc(u.ref)+'</td><td>'+esc(u.destination)+'</td><td style="white-space:nowrap">'+esc(fmtD(u.entre_le))+'</td><td style="white-space:nowrap">'+esc(fmtD(u.sorti_le))+'</td></tr>'}).join('')||'<tr><td colspan="8" class="hint">Aucun équipement.</td></tr>';
- $('uInfo').textContent=R.length+' équipement(s)'+(pages>1?' · page '+(uPage+1)+'/'+pages:'');
- $('uPrev').disabled=uPage===0;$('uNext').disabled=uPage>=pages-1;
+ const from=R.length?uPage*(PER===Infinity?0:PER)+1:0,to=from?from+V.length-1:0;
+ const info=R.length+' équipement(s)'+(pages>1?' · affichés '+from+'–'+to:'');$('uInfo').textContent=info;$('uInfo2').textContent=info;
+ let pg='';if(pages>1){pg+='<button data-pg="'+(uPage-1)+'" '+(uPage?'':'disabled')+'>‹ Préc.</button>';for(let i=0;i<pages;i++)if(pages<=9||i===0||i===pages-1||Math.abs(i-uPage)<=2)pg+='<button data-pg="'+i+'" '+(i===uPage?'aria-current="page"':'')+'>'+(i+1)+'</button>';else if(Math.abs(i-uPage)===3)pg+='<span class="hint" style="align-self:center">…</span>';pg+='<button data-pg="'+(uPage+1)+'" '+(uPage<pages-1?'':'disabled')+'>Suiv. ›</button>'}
+ $('uPages').innerHTML=pg;$('uPages2').innerHTML=pg;
  $('uAll').checked=V.length>0&&V.every(u=>sel.has(u.id));
  for(const id of[...sel])if(!U[id])sel.delete(id);
  $('bulk').hidden=!sel.size;$('bulkN').textContent=sel.size+' sélectionné(s)';
 }
-['uQ','uProd','uSt','uSn'].forEach(i=>$(i).addEventListener('input',()=>{uPage=0;render()}));
-$('uPrev').addEventListener('click',()=>{uPage--;render()});$('uNext').addEventListener('click',()=>{uPage++;render()});
+['uQ','uProd','uSt','uSn','uPer'].forEach(i=>$(i).addEventListener('input',()=>{uPage=0;render()}));
+for(const id of['uPages','uPages2'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b&&!b.disabled){uPage=+b.dataset.pg;render();if(id==='uPages2')$('v-units').scrollIntoView()}});
 $('unitBody').addEventListener('change',e=>{const cb=e.target.closest('[data-u]');if(!cb)return;cb.checked?sel.add(cb.dataset.u):sel.delete(cb.dataset.u);renderUnits()});
-$('uAll').addEventListener('change',e=>{const V=unitRows().slice(uPage*PER,uPage*PER+PER);for(const u of V)e.target.checked?sel.add(u.id):sel.delete(u.id);renderUnits()});
+$('uAll').addEventListener('change',e=>{const PER=perPage(),R=unitRows(),V=PER===Infinity?R:R.slice(uPage*PER,uPage*PER+PER);for(const u of V)e.target.checked?sel.add(u.id):sel.delete(u.id);renderUnits()});
 $('bBulkNone').addEventListener('click',()=>{sel.clear();renderUnits()});
 /* mouvements groupés par produit pour une liste d'équipements */
 function movesFor(units,type,qSign,extra){
