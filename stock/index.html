@@ -98,7 +98,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
 @media(max-width:980px){.lay{grid-template-columns:minmax(0,1fr)}}
 .cam{position:relative;border-radius:10px;overflow:hidden;background:#0a0a0a;aspect-ratio:4/3;max-height:52vh;width:100%;margin-inline:auto}
 .cam #reader{width:100%;height:100%}
-.cam #reader video{width:100%!important;height:100%!important;object-fit:cover}
+.cam #reader video{width:100%;height:100%;object-fit:cover;display:block}
 .cam .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#d4d4d4;text-align:center;padding:16px}
 .flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
 .flash.ok{background:#16a34a55;opacity:1;transition:none}.flash.err{background:#dc262655;opacity:1;transition:none}
@@ -143,7 +143,7 @@ ul.list li .c{flex:1}
      <div class="ph" id="camPh"><span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button></div>
      <div class="flash" id="flash"></div>
      <div class="camres" id="camRes" hidden></div>
-     <div class="camctl" id="camCtl" hidden><button id="bCamOff">Arrêter</button><button class="blue" id="bSnap">Capturer</button><button id="bTorch" hidden>Lampe</button></div>
+     <div class="camctl" id="camCtl" hidden><button id="bCamOff">Arrêter</button><button id="bZoom" hidden>Zoom ×2</button><button class="blue" id="bSnap">Capturer</button><button id="bTorch" hidden>Lampe</button></div>
     </div>
     <div class="row" style="align-items:end">
      <label style="flex:3 1 220px">Ou douchette / saisie<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code puis Entrée"></label>
@@ -241,7 +241,7 @@ ul.list li .c{flex:1}
  <button data-tab="save" style="justify-content:flex-start;display:flex">Sauvegarde et opérateur</button>
 </div>
 
-<script src="lib/html5-qrcode.min.js"></script>
+<script src="lib/zxing-wasm-reader-3.1.8.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -266,6 +266,15 @@ function load(){
   for(const pid in D.produits){const p=D.produits[pid];if(p.serialise===false){const n=D.mouvements.filter(m=>m.produitId===pid&&m.serialise===false).reduce((s,m)=>s+(Number(m.qte)||0),0);for(let i=0;i<n;i++)D.items['u-'+uid()+i]={serial:'',produitId:pid,statut:'stock',ref:'Reprise',destination:'',entreLe:new Date().toISOString(),maj:new Date().toISOString()}}delete p.serialise}
   D.v=2;persist();
  }
+ // un code de boîte enregistré par erreur comme n° de série devient le code du modèle
+ let fix=false;
+ for(const[id,x]of Object.entries(D.items)){
+  if(!x.serial||!isGtin(x.serial))continue;const p=D.produits[x.produitId];if(!p)continue;
+  const other=Object.entries(D.produits).some(([pid,q])=>pid!==x.produitId&&q.ean&&nz(q.ean)===nz(x.serial));
+  if(other||(p.ean&&nz(p.ean)!==nz(x.serial)))continue;
+  p.ean=p.ean||x.serial;delete D.items[id];x.serial='';D.items['u-'+uid()]=x;fix=true;
+ }
+ if(fix)persist();
 }
 let storageOk=true;
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(D));storageOk=true}catch(e){storageOk=false;fb('err','Enregistrement impossible sur cet appareil<small>Mémoire du navigateur pleine ou bloquée (navigation privée ?).</small>')}}
@@ -292,6 +301,8 @@ const pName=p=>p?((p.fournisseur?p.fournisseur+' ':'')+p.nom):'Produit à préci
 const nameOf=pid=>pName(prodById(pid));
 const nz=v=>String(v).replace(/^0+/,'');
 const modelOf=c=>prodList().find(p=>p.ean&&nz(p.ean)===nz(c.serial));
+/* code EAN/UPC (8, 12, 13 ou 14 chiffres avec clé valide) = code de boîte, jamais un n° de série */
+function isGtin(v){v=String(v);if(!/^(\d{8}|\d{12,14})$/.test(v))return false;const d=[...v].map(Number),c=d.pop();let s=0;d.reverse().forEach((x,i)=>s+=x*(i%2?1:3));return(10-s%10)%10===c}
 const TYPE={reception:'Réception',sortie:'Sortie',ajustement:'Ajustement'};
 
 /* apprentissage : début du DevEUI, ProfileID du QR ou début d'un n° texte -> produit */
@@ -405,6 +416,12 @@ function handleCode(raw,fromCam){
   S.pending.unshift({key:uid(),pid:m.id,serial:'',fromModel:true,ok:true,msg:'OK',t:now});
   say(true,'+1 '+pName(m),S.mode==='in'?'N° de série au dos facultatif':'');renderPending();saveUi();return;
  }
+ if(isGtin(c.serial)){
+  if(S.mode!=='in'){say(false,'Code de boîte inconnu',c.serial+' : faites d’abord une réception de ce modèle');return}
+  const twin=S.pending.find(x=>x.gtin===c.serial&&x.pid);
+  S.pending.unshift({key:uid(),pid:S.prod||twin?.pid||'',gtin:c.serial,serial:'',fromModel:true,ok:true,msg:'OK',t:now});
+  say(true,'+1 boîte',(S.prod||twin?nameOf(S.prod||twin.pid)+' · ':'')+'code '+c.serial+(S.prod||twin?'':' · produit à préciser, l’appli retiendra ce code'));renderPending();saveUi();return;
+ }
  // n° de série
  if(inPending(c.serial)){if(fromCam)return;say('warn','Déjà dans la liste',c.serial);return}
  const it=D.items[c.serial]||null,box=openBox();
@@ -452,10 +469,12 @@ function validate(){
  const ok=S.pending.filter(x=>x.ok);if(!ok.length)return;
  if(S.mode==='in'){
   let batch=$('fBatch').value;
+  if(new Set(ok.filter(x=>!x.pid&&x.gtin).map(x=>x.gtin)).size>1){say(false,'Plusieurs modèles inconnus','Validez un modèle à la fois : retirez les autres boîtes de la liste');return}
   if(ok.some(x=>!x.pid)&&!batch){say(false,'Choisissez le produit des boîtes non reconnues');$('fBatch').focus();return}
   if(ok.some(x=>!x.pid)&&batch==='__new'){const nom=$('nNom').value.trim();if(!nom){say(false,'Donnez un nom au nouveau produit');$('nNom').focus();return}
    const id=uid();D.produits[id]={nom,fournisseur:$('nFour').value.trim().toUpperCase(),categorie:'',seuil:0,ean:''};batch=id;$('nNom').value='';$('nFour').value='';$('fBatch').value=''}
   for(const x of ok){x.pid=x.pid||batch;
+   if(x.gtin&&D.produits[x.pid]&&!D.produits[x.pid].ean&&!modelOf({serial:x.gtin}))D.produits[x.pid].ean=x.gtin;
    for(let i=0;i<(x.qty||1);i++){const id=x.serial||('u-'+uid()+i);D.items[id]={serial:x.serial||'',devEui:x.dev||'',produitId:x.pid,statut:'stock',ref:S.ref,destination:'',entreLe:now,maj:now}}
    if(x.serial)learn(x,x.pid)}
   const g=group(ok,x=>x.pid);
@@ -494,15 +513,61 @@ function validateInv(now){
  persist();S.pending=[];say(true,'Stock corrigé',T.length+' produit(s)');renderAll();saveUi();
 }
 
-/* ---------- caméra en direct ---------- */
-let cam=null,camOn=false,last={code:'',t:0,seen:0};
-/* codes-barres 1D : accepté seulement après 2 lectures identiques en moins de 2 s (évite les fausses lectures) */
-let votes={};
-function onDecoded(text,res){
+/* ---------- caméra en direct ----------
+ Décodage en pleine résolution : BarcodeDetector natif s'il existe (Android), puis zxing-cpp (WebAssembly).
+ Les codes-barres fins (n° de série) sont aussi cherchés dans des bandes agrandies. */
+let camOn=false,stream=null,track=null,loopOn=false,last={code:'',t:0,seen:0},votes={},bd=null,zx=null,frameN=0;
+const video=document.createElement('video');video.setAttribute('playsinline','');video.setAttribute('muted','');video.muted=true;video.autoplay=true;
+$('reader').appendChild(video);
+const BD_FORMATS=['qr_code','data_matrix','code_128','code_39','code_93','codabar','ean_13','ean_8','upc_a','upc_e','itf'];
+async function initBD(){if(bd||!('BarcodeDetector' in window))return;try{const f=(await BarcodeDetector.getSupportedFormats()).filter(x=>BD_FORMATS.includes(x));if(f.length)bd=new BarcodeDetector({formats:f})}catch(e){}}
+/* zxing-cpp compilé en WebAssembly : bien plus robuste que ZXing JS sur les codes-barres fins */
+let zwOn=false;
+function zwReady(){
+ if(!window.ZXingWASM)return false;
+ if(!zwOn){zwOn=true;try{ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('lib/'+p,location.href).href:pre+p},fireImmediately:true})}catch(e){}}
+ return true;
+}
+const ZW_OPTS={tryHarder:true,maxNumberOfSymbols:1,formats:['QRCode','DataMatrix','Code128','Code39','Code93','Codabar','EANUPC','ITF']};
+async function zxDecode(cv){
+ if(!zwReady())return null;
+ try{const r=await ZXingWASM.readBarcodes(cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height),ZW_OPTS);if(r[0]&&r[0].text)return{text:r[0].text,fmt:String(r[0].format)}}catch(e){}
+ return null;
+}
+async function decodeCanvas(cv){
+ if(bd){try{const r=await bd.detect(cv);if(r.length)return{text:r[0].rawValue,fmt:r[0].format}}catch(e){}}
+ return await zxDecode(cv);
+}
+/* découpe [x,y,l,h] en fractions de l'image, agrandie ×k, éventuellement tournée de 90° */
+function crop(srcEl,W,H,[fx,fy,fw,fh],k=1,rot=false){
+ const sw=Math.round(W*fw),sh=Math.round(H*fh),cv=document.createElement('canvas'),c=cv.getContext('2d',{willReadFrequently:true});
+ const ow=Math.round(sw*k),oh=Math.round(sh*k);
+ cv.width=rot?oh:ow;cv.height=rot?ow:oh;
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ if(rot){c.translate(cv.width,0);c.rotate(Math.PI/2)}
+ c.drawImage(srcEl,Math.round(W*fx),Math.round(H*fy),sw,sh,0,0,ow,oh);
+ return cv;
+}
+/* zones essayées en direct, une par image, à tour de rôle */
+const LIVE=[[[.05,.15,.9,.7],1],[[.15,.3,.7,.4],1.5],[[0,0,1,1],.75]];
+async function tick(){
+ if(!camOn){loopOn=false;return}
+ const W=video.videoWidth,H=video.videoHeight;
+ if(W&&H){
+  try{
+   let r=null;
+   if(bd){try{const x=await bd.detect(video);if(x.length)r={text:x[0].rawValue,fmt:x[0].format}}catch(e){}}
+   if(!r){const[z,k]=LIVE[frameN++%LIVE.length];r=await zxDecode(crop(video,W,H,z,k))}
+   if(r)onDecoded(r.text,r.fmt);
+  }catch(e){}
+ }
+ setTimeout(tick,40);
+}
+/* codes-barres 1D : acceptés après 2 lectures identiques (évite les fausses lectures) */
+function onDecoded(text,fmt){
  const now=Date.now();
- const fmt=String(res?.result?.format?.formatName||'');
- if(!/QR|DATA_MATRIX|AZTEC/.test(fmt)&&!(text===last.code&&now-last.seen<1500)){
-  for(const k in votes)if(now-votes[k].t>2000)delete votes[k];
+ if(!/QR|DATA_MATRIX|AZTEC/i.test(String(fmt||''))&&!(text===last.code&&now-last.seen<1500)){
+  for(const k in votes)if(now-votes[k].t>2500)delete votes[k];
   const v=votes[text]=votes[text]||{n:0,t:now};v.n++;v.t=now;
   if(v.n<2)return;
   votes={};
@@ -513,49 +578,62 @@ function onDecoded(text,res){
  last={code:text,t:now,seen:now};handleCode(text,true);
 }
 async function startCam(){
- if(!window.Html5Qrcode){fb('err','Lecteur de codes non chargé.');return}
- if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){fb('err','Caméra indisponible ici<small>La page doit être ouverte en https (GitHub Pages) dans Chrome ou Safari.</small>');return}
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){fb('err','Caméra indisponible ici<small>La page doit être ouverte en https dans Chrome ou Safari.</small>');return}
  $('camPh').innerHTML='<span>Ouverture de la caméra…</span>';
+ await initBD();zwReady();
  try{
-  const F=Html5QrcodeSupportedFormats;
-  cam=cam||new Html5Qrcode('reader',{verbose:false,formatsToSupport:[F.QR_CODE,F.DATA_MATRIX,F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.ITF],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-  await cam.start({facingMode:'environment'},{fps:12,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},onDecoded,()=>{});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  video.srcObject=stream;await video.play();
+  track=stream.getVideoTracks()[0];
+  const caps=track.getCapabilities?.()||{};
+  try{if((caps.focusMode||[]).includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+  $('bTorch').hidden=!caps.torch;
+  zoomCaps=caps.zoom&&caps.zoom.max>=2?caps.zoom:null;$('bZoom').hidden=!zoomCaps;zoomOn=false;$('bZoom').textContent='Zoom ×2';
   camOn=true;$('camPh').hidden=true;$('camCtl').hidden=false;
-  try{const caps=cam.getRunningTrackCapabilities?.();$('bTorch').hidden=!caps?.torch}catch(e){}
+  if(!loopOn){loopOn=true;tick()}
  }catch(e){
   camOn=false;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra refusée ou introuvable.<br>Autorisez la caméra pour ce site dans le navigateur.</span><button class="blue" id="bCam2">Réessayer</button>';$('bCam2').onclick=startCam;
  }
 }
-async function stopCam(){
- if(cam&&camOn){try{await cam.stop()}catch(e){}}
- camOn=false;$('camCtl').hidden=true;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button>';$('bCam').onclick=startCam;
+function stopCam(){
+ try{stream?.getTracks().forEach(t=>t.stop())}catch(e){}
+ stream=null;track=null;camOn=false;video.srcObject=null;
+ $('camCtl').hidden=true;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button>';$('bCam').onclick=startCam;
 }
-let torch=false;
-$('bTorch').addEventListener('click',async()=>{try{torch=!torch;await cam.applyVideoConstraints({advanced:[{torch}]})}catch(e){torch=false}});
+let torch=false,zoomOn=false,zoomCaps=null;
+$('bTorch').addEventListener('click',async()=>{try{torch=!torch;await track.applyConstraints({advanced:[{torch}]})}catch(e){torch=false}});
+$('bZoom').addEventListener('click',async()=>{if(!zoomCaps||!track)return;zoomOn=!zoomOn;try{await track.applyConstraints({advanced:[{zoom:zoomOn?Math.min(2,zoomCaps.max):Math.max(1,zoomCaps.min)}]})}catch(e){zoomOn=false}$('bZoom').textContent=zoomOn?'Zoom ×1':'Zoom ×2'});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
-let fileReader=null;
-async function decodePhoto(file){
- if(!window.Html5Qrcode)return;
- const wasOn=camOn;if(wasOn)await stopCam();
- fb('warn','Lecture de la photo…');
- try{fileReader=fileReader||new Html5Qrcode('readerFile',{verbose:false});const t=await fileReader.scanFile(file,false);handleCode(t)}
- catch(e){fb('err','Aucun code lisible sur la photo<small>Rapprochez-vous de l’étiquette, sans reflet, ou saisissez le code.</small>');beep(false)}
-}
-/* capture : image pleine résolution de la caméra, décodée à part (codes-barres fins) */
-$('bSnap').addEventListener('click',async()=>{
- const v=document.querySelector('#reader video');if(!v||!v.videoWidth)return;
- const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);
- fb('warn','Lecture de l’image…');
- const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95));
- try{
-  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector().detect(cv);if(r.length){last={code:r[0].rawValue,t:Date.now(),seen:Date.now()};handleCode(r[0].rawValue);return}}catch(e){}}
-  fileReader=fileReader||new Html5Qrcode('readerFile',{verbose:false});
-  const t=await fileReader.scanFile(new File([blob],'capture.jpg',{type:'image/jpeg'}),false);
-  last={code:t,t:Date.now(),seen:Date.now()};handleCode(t);
- }catch(e){fb('err','Aucun code lu<small>Approchez-vous (10–20 cm), code bien droit et net, sans reflet. Ou saisissez-le.</small>');beep(false)}
-});
-const rf=document.createElement('div');rf.id='readerFile';rf.hidden=true;document.body.appendChild(rf);
 
+/* lecture approfondie d'une image : plusieurs zones, agrandies, droites et tournées */
+const DEEP=[[[0,0,1,1],1],[[.1,.25,.8,.5],1.5],[[.2,.35,.6,.3],2.2],[[0,.15,1,.35],1.6],[[0,.5,1,.35],1.6],[[.25,.1,.5,.4],2.2],[[.25,.5,.5,.4],2.2],[[.1,.1,.8,.8],1,true]];
+async function deepDecode(el,W,H){
+ for(const[z,k,rot]of DEEP){
+  const s=Math.min(k,2600/Math.max(W*z[2],1));
+  const r=await decodeCanvas(crop(el,W,H,z,s,rot));
+  if(r)return r;
+  await new Promise(r=>setTimeout(r,0));
+ }
+ return null;
+}
+const NOREAD='Aucun code lu<small>Rapprochez ou éloignez légèrement (le code doit être net), évitez les reflets'+'. Essayez le zoom, ou saisissez le n° à la main.</small>';
+$('bSnap').addEventListener('click',async()=>{
+ const W=video.videoWidth,H=video.videoHeight;if(!W)return;
+ const still=document.createElement('canvas');still.width=W;still.height=H;still.getContext('2d').drawImage(video,0,0);
+ fb('warn','Lecture de l’image…');await initBD();
+ const r=await deepDecode(still,W,H);
+ if(r){last={code:r.text,t:Date.now(),seen:Date.now()};handleCode(r.text)}else{fb('err',NOREAD);beep(false)}
+});
+async function decodePhoto(file){
+ fb('warn','Lecture de la photo…');await initBD();zwReady();
+ const url=URL.createObjectURL(file);
+ try{
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const r=await deepDecode(img,img.naturalWidth,img.naturalHeight);
+  if(r)handleCode(r.text);else{fb('err',NOREAD);beep(false)}
+ }catch(e){fb('err',NOREAD);beep(false)}
+ finally{URL.revokeObjectURL(url)}
+}
 
 /* ---------- onglet Stock ---------- */
 function renderStock(){
