@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Stock · Europrod SI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#171717;--mute:#525252;--soft:#737373;--line:#e5e5e5;--bg:#f8f8f8;--panel:#fff;--hover:#f3f3f3;--blue:#1d4ed8;--blue-bg:#dbe4fb;--ok:#166534;--ok-bg:#dcfce7;--err:#b42318;--err-bg:#fee4e2;--warn:#8a4b00;--warn-bg:#fef0c7}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.2}
+button,input,select{font:inherit;color:inherit}
+input,select{height:40px;border:0;border-radius:8px;background:var(--panel);box-shadow:0 0 0 1px var(--line);padding:0 12px;font-size:16px;width:100%}
+input:focus,select:focus{outline:none;box-shadow:0 0 0 2px var(--blue)}
+button{height:38px;border:0;border-radius:8px;background:var(--hover);padding:0 14px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+button:hover{background:#ececec}
+button.pri{background:var(--ink);color:#fff}button.pri:hover{background:#333}
+button.blue{background:var(--blue);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* coque façon Europrod SI */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--bg);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:600}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.grp{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mute);padding:12px 10px 4px}
+aside button{display:flex;justify-content:space-between;align-items:center;background:transparent;text-align:start;height:34px;padding:0 10px;color:#404040;font-weight:400}
+aside button:hover{background:var(--hover)}
+aside button[aria-current=page]{background:var(--panel);box-shadow:0 0 0 1px var(--line);color:var(--ink);font-weight:600}
+.badge{font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;background:var(--err-bg);color:var(--err)}
+.me{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;display:flex;align-items:center;gap:8px;padding-inline:10px;font-size:13px;color:var(--mute)}
+.av{width:26px;height:26px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.crumb{font-size:13px;color:var(--soft)}.crumb b{color:var(--ink);font-weight:600}
+.top .sp{flex:1}
+.pill{font-size:12px;padding:2px 10px;border-radius:999px;background:var(--hover);color:var(--mute)}
+.content{padding:20px 24px 96px;max-width:1240px;width:100%}
+.tabbar{display:none}
+@media(max-width:820px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ aside{display:none}
+ .top{padding:12px 16px}
+ .content{padding:14px 12px 96px}
+ .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
+ .tabbar button{background:transparent;height:46px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+ .tabbar button svg{width:20px;height:20px}
+ .tabbar button[aria-current=page]{color:var(--blue);font-weight:600}
+}
+
+/* éléments communs */
+.card{background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line);padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1 1 170px}
+.hint{font-size:12px;color:var(--soft);margin:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--ok)}.t-err{background:var(--err-bg);color:var(--err)}.t-warn{background:var(--warn-bg);color:var(--warn)}.t-mute{background:var(--hover);color:var(--mute)}.t-blue{background:var(--blue-bg);color:#1e40af}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}
+th{text-align:start;font-size:12px;color:var(--mute);font-weight:500;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafafa}
+td{padding:10px 14px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 14px 2px 8.5em;text-align:start}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--soft);font-size:12px}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside aria-label="Menu Europrod SI">
+ <div class="brand"><span class="logo">E</span>Europrod SI</div>
+ <span class="grp">STOCK</span>
+ <button data-tab="scan" aria-current="page"><span>Scanner</span></button>
+ <button data-tab="stock"><span>Stock</span><span class="badge" id="sideLow" hidden></span></button>
+ <button data-tab="histo"><span>Mouvements</span></button>
+ <button data-tab="prod"><span>Produits</span></button>
+ <span class="grp">DONNÉES</span>
+ <button data-tab="save"><span>Sauvegarde</span></button>
+ <div class="me"><span class="av" id="meAv">?</span><span id="meName">Opérateur non renseigné</span></div>
+</aside>
+
+<div class="main">
+<div class="top">
+ <span class="crumb">Stock / <b id="crumb">Scanner</b></span><span class="sp"></span><span class="pill" id="pillStock">0 en stock</span>
+</div>
+
+<div class="content">
+<style>
+.modes{display:inline-flex;gap:2px;background:var(--hover);border-radius:9px;padding:3px;flex-wrap:wrap}
+.modes button{height:34px;background:transparent;color:var(--mute)}
+.modes button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px #0001}
+.lay{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+@media(max-width:980px){.lay{grid-template-columns:minmax(0,1fr)}}
+.cam{position:relative;border-radius:10px;overflow:hidden;background:#0a0a0a;aspect-ratio:4/3;max-height:52vh;width:100%;margin-inline:auto}
+.cam #reader{width:100%;height:100%}
+.cam #reader video{width:100%!important;height:100%!important;object-fit:cover}
+.cam .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#d4d4d4;text-align:center;padding:16px}
+.flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
+.flash.ok{background:#16a34a55;opacity:1;transition:none}.flash.err{background:#dc262655;opacity:1;transition:none}
+.camctl{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;justify-content:space-between}
+.camctl button{background:#ffffffe6}
+.fb{border-radius:8px;padding:10px 12px;font-weight:600;font-size:14px}
+.fb small{display:block;font-weight:400;opacity:.85}
+.fb.ok{background:var(--ok-bg);color:var(--ok)}.fb.err{background:var(--err-bg);color:var(--err)}.fb.warn{background:var(--warn-bg);color:var(--warn)}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:380px;overflow:auto}
+ul.list li{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #f0f0f0}
+ul.list li .c{flex:1}
+.x{height:30px;padding:0 10px;font-size:12px}
+.big{font-size:28px;font-weight:700;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line);padding:12px 14px}
+.kpi b{display:block;font-size:24px;font-weight:700;line-height:1.2}
+.kpi.alert b{color:var(--err)}
+</style>
+<section id="tab-scan">
+ <div class="modes" role="group" aria-label="Type d'opération">
+  <button data-mode="in" aria-pressed="true">Réception</button><button data-mode="out" aria-pressed="false">Sortie</button><button data-mode="inv" aria-pressed="false">Inventaire</button><button data-mode="find" aria-pressed="false">Chercher</button>
+ </div>
+ <div class="lay">
+  <div style="display:flex;flex-direction:column;gap:12px">
+   <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <h2 id="sessTitle" style="font-size:16px">Réception de matériel</h2>
+    <div class="row">
+     <label id="lProd"><span id="lProdTxt">Produit</span><select id="fProd"></select></label>
+     <label id="lRef">BL ou commande<input id="fRef" placeholder="ex. BDL-20270122-1" autocomplete="off"></label>
+     <label id="lDest" hidden>Destination (client, chantier, affaire)<input id="fDest" placeholder="ex. Hôtel Les Tilleuls" autocomplete="off"></label>
+     <label id="lMotif" hidden>Motif<select id="fMotif"><option>Livraison client</option><option>Casse / hors service</option><option>Retour fournisseur</option><option>Prêt ou démo</option><option>Autre</option></select></label>
+    </div>
+    <p class="hint" id="sessHint">Choisissez le produit reçu, puis scannez chaque équipement.</p>
+   </div>
+
+   <div class="card" style="display:flex;flex-direction:column;gap:10px">
+    <div class="cam" id="camBox">
+     <div id="reader"></div>
+     <div class="ph" id="camPh"><span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button></div>
+     <div class="flash" id="flash"></div>
+     <div class="camctl" id="camCtl" hidden><button id="bCamOff">Arrêter</button><button id="bTorch" hidden>Lampe</button></div>
+    </div>
+    <div class="row" style="align-items:end">
+     <label style="flex:3 1 220px">Ou douchette / saisie<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code puis Entrée"></label>
+     <button class="pri" id="bAdd" style="flex:0 0 auto">Ajouter</button>
+     <button id="bPhoto" style="flex:0 0 auto">Photo</button>
+     <input type="file" id="fPhoto" accept="image/*" hidden>
+    </div>
+    <div id="qtyZone" class="row" hidden style="align-items:end">
+     <label>Quantité<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+     <button class="pri" id="bQty" style="flex:0 0 auto">Ajouter la quantité</button>
+    </div>
+    <div class="fb" id="fb" role="status" aria-live="polite" hidden></div>
+   </div>
+  </div>
+
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:16px" id="pendTitle">À valider</h2><span class="big" id="pendN">0</span></div>
+   <ul class="list" id="pend"></ul>
+   <p class="hint" id="pendEmpty">Rien de scanné pour l'instant.</p>
+   <div id="invRep" hidden></div>
+   <div class="row" id="pendBtns"><button class="pri" id="bVal" disabled>Valider</button><button id="bClear" disabled>Vider la liste</button></div>
+   <div id="findRes" hidden></div>
+  </div>
+ </div>
+</section>
+
+<section id="tab-stock" hidden>
+ <div class="kpis" style="margin-bottom:14px"><div class="kpi"><span class="hint">Équipements en stock</span><b id="kItems">0</b></div><div class="kpi"><span class="hint">Produits suivis</span><b id="kProds">0</b></div><div class="kpi" id="kLowBox"><span class="hint">Sous le seuil</span><b id="kLow">0</b></div></div>
+ <div class="row" style="margin-bottom:12px"><input id="sq" placeholder="Rechercher un produit, un fournisseur, une catégorie" autocomplete="off" aria-label="Rechercher"></div>
+ <div class="card" style="padding:0;overflow:hidden"><table class="stack"><thead><tr><th>Produit</th><th>Fournisseur</th><th>Catégorie</th><th class="n">En stock</th><th class="n">Seuil</th><th>État</th></tr></thead><tbody id="stockBody"></tbody></table></div>
+ <div class="card" id="serialBox" hidden style="margin-top:14px"></div>
+</section>
+
+<section id="tab-histo" hidden>
+ <div class="row" style="margin-bottom:12px;align-items:end">
+  <label>Type<select id="hType"><option value="">Tous</option><option value="reception">Réceptions</option><option value="sortie">Sorties</option><option value="ajustement">Ajustements</option></select></label>
+  <label style="flex:2 1 220px">Rechercher<input id="hq" placeholder="Produit, n° de série, BL, destination" autocomplete="off"></label>
+  <button id="bCsv" style="flex:0 0 auto">Exporter en CSV</button>
+ </div>
+ <div class="card" style="padding:0;overflow:hidden"><table class="stack"><thead><tr><th>Date</th><th>Mouvement</th><th>Produit</th><th class="n">Qté</th><th>Référence · destination</th><th>Par</th></tr></thead><tbody id="histoBody"></tbody></table></div>
+</section>
+
+<section id="tab-prod" hidden>
+ <div class="lay" style="margin-top:0">
+  <div class="card" style="padding:0;overflow:hidden"><table class="stack"><thead><tr><th>Produit</th><th>Fournisseur</th><th>Catégorie</th><th>Suivi</th><th class="n">Seuil</th><th></th></tr></thead><tbody id="prodBody"></tbody></table></div>
+  <form class="card" id="pForm" style="display:flex;flex-direction:column;gap:12px">
+   <h2 style="font-size:16px" id="pTitle">Ajouter un produit</h2>
+   <label>Nom<input id="pNom" required autocomplete="off" placeholder="ex. WAVE"></label>
+   <div class="row"><label>Fournisseur<input id="pFour" autocomplete="off" placeholder="ex. NEXELEC"></label><label>Catégorie<input id="pCat" list="cats" autocomplete="off" placeholder="ex. Capteurs"></label></div>
+   <datalist id="cats"><option>Capteurs</option><option>Transmetteurs et E/S</option><option>Passerelles IoT</option><option>Mesure d'énergie</option><option>Antennes et accessoires</option><option>Régulation</option></datalist>
+   <div class="row"><label>Seuil d'alerte<input id="pSeuil" type="number" min="0" step="1" value="0" inputmode="numeric"></label><label>Suivi<select id="pSer"><option value="1">Par n° de série (scan)</option><option value="0">Par quantité</option></select></label></div>
+   <div class="row"><button class="pri" type="submit">Enregistrer</button><button type="button" id="pCancel">Annuler</button></div>
+   <p class="hint" id="pMsg"></p>
+  </form>
+ </div>
+</section>
+
+<section id="tab-save" hidden>
+ <div class="lay" style="margin-top:0">
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <h2 style="font-size:16px">Opérateur</h2>
+   <label>Prénom affiché dans les mouvements<input id="fOp" autocomplete="off" placeholder="ex. Élodie"></label>
+   <h2 style="font-size:16px;margin-top:8px">Où sont les données ?</h2>
+   <p style="margin:0">Tout est enregistré <b>dans ce navigateur, sur cet appareil</b>. Un autre téléphone ou un autre navigateur voit un stock vide. Vider les données du navigateur efface le stock : faites une sauvegarde régulièrement.</p>
+   <p class="hint" id="lastSave"></p>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <h2 style="font-size:16px">Sauvegarde</h2>
+   <button class="pri" id="bBackup">Télécharger une sauvegarde (.json)</button>
+   <label>Restaurer une sauvegarde<input type="file" id="fRestore" accept="application/json,.json" style="padding-top:8px"></label>
+   <p class="hint">La restauration remplace tout le stock de cet appareil.</p>
+   <div class="fb" id="saveMsg" hidden></div>
+  </div>
+ </div>
+</section>
+<p class="hint" style="margin-top:24px">Outil autonome, non relié à Europrod SI. Les clés LoRa (AppKey) ne sont pas stockées ici.</p>
+</div>
+</div>
+</div>
+
+<nav class="tabbar" aria-label="Navigation">
+ <button data-tab="scan" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scanner</button>
+ <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg>Stock</button>
+ <button data-tab="histo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-9-9"/></svg>Mouvements</button>
+ <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Plus</button>
+</nav>
+<div class="card" id="moreMenu" hidden style="position:fixed;right:10px;bottom:76px;z-index:11;display:flex;flex-direction:column;gap:4px;padding:8px;box-shadow:0 0 0 1px var(--line),0 8px 24px #0002">
+ <button data-tab="prod" style="justify-content:flex-start;display:flex">Produits</button>
+ <button data-tab="save" style="justify-content:flex-start;display:flex">Sauvegarde et opérateur</button>
+</div>
+
+<script src="lib/html5-qrcode.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=iso=>{if(!iso)return'';const d=new Date(iso);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- stockage local ---------- */
+const KEY='europrod-stock-v1',UIKEY='europrod-stock-ui-v1';
+const SEED=[['nexelec-wave','WAVE','NEXELEC','Capteurs',10,true],['kerlink-ifemtocell','Wirnet iFemtoCell','KERLINK','Passerelles IoT',2,true],['tektelic-kona-micro','KONA MICRO','TEKTELIC','Passerelles IoT',1,true],['adeunis-temp','TEMP','ADEUNIS','Capteurs',5,true],['adeunis-comfort-serenity','COMFORT SERENITY','ADEUNIS','Capteurs',5,true],['adeunis-pulse','PULSE','ADEUNIS',"Mesure d'énergie",3,true],['adeunis-delta-p','DELTA P','ADEUNIS','Capteurs',2,true],['eco-adapt-pe3-lora','PE3-LoRa','ECO ADAPT',"Mesure d'énergie",3,true],['eco-adapt-ant-868hf-mag','ANT-868HF-MAG','ECO ADAPT','Antennes et accessoires',10,false]];
+let D;
+function load(){
+ try{D=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){D=null}
+ if(!D||typeof D!=='object'){D={v:1,produits:{},items:{},mouvements:[],operateur:'',derniereSauvegarde:''};for(const[id,nom,f,c,s,ser]of SEED)D.produits[id]={nom,fournisseur:f,categorie:c,seuil:s,serialise:ser};persist()}
+ D.produits=D.produits||{};D.items=D.items||{};D.mouvements=D.mouvements||[];
+}
+let storageOk=true;
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(D));storageOk=true}catch(e){storageOk=false;fb('err','Enregistrement impossible sur cet appareil<small>Mémoire du navigateur pleine ou bloquée (navigation privée ?).</small>')}}
+try{navigator.storage?.persist?.()}catch(e){}
+
+const S={tab:'scan',mode:'in',prod:'',ref:'',dest:'',motif:'Livraison client',pending:[],invCounted:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem(UIKEY)||'{}'))}catch(e){}
+function saveUi(){S.ref=$('fRef').value;S.dest=$('fDest').value;S.motif=$('fMotif').value;try{localStorage.setItem(UIKEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- codes ---------- */
+function parse(raw){
+ const t=String(raw||'').trim();if(!t)return null;
+ const up=t.toUpperCase();
+ if(up.startsWith('LW:')){const dev=(up.split(':')[3]||'').replace(/[^0-9A-F]/g,'');if(dev.length===16)return{serial:dev,dev}}
+ const m=up.match(/DEV[\s_-]*EUI[^0-9A-F]*([0-9A-F]{2}(?:[\s:-]?[0-9A-F]{2}){7})/);
+ if(m){const dev=m[1].replace(/[^0-9A-F]/g,'');return{serial:dev,dev}}
+ const hex=up.replace(/[\s:-]/g,'');
+ if(/^[0-9A-F]{16}$/.test(hex))return{serial:hex,dev:hex};
+ return{serial:t.replace(/\s+/g,' ').slice(0,120),dev:''};
+}
+const prodList=()=>Object.entries(D.produits).map(([id,p])=>Object.assign({id},p)).sort((a,b)=>(a.fournisseur+a.nom).localeCompare(b.fournisseur+b.nom));
+const prodById=id=>D.produits[id]?Object.assign({id},D.produits[id]):null;
+const pName=p=>p?((p.fournisseur?p.fournisseur+' ':'')+p.nom):'Produit inconnu';
+const curProd=()=>prodById(S.prod);
+const TYPE={reception:'Réception',sortie:'Sortie',ajustement:'Ajustement'};
+
+/* ---------- retours ---------- */
+let fbT;
+function fb(kind,html){const e=$('fb');e.hidden=!kind;e.className='fb '+kind;e.innerHTML=html;clearTimeout(fbT)}
+function flash(ok){const f=$('flash');f.className='flash '+(ok?'ok':'err');setTimeout(()=>f.className='flash',120)}
+let actx;function beep(ok){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1046:220;g.gain.value=.1;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.08:.25))}catch(e){}try{navigator.vibrate?.(ok?40:[90,60,90])}catch(e){}flash(ok)}
+
+/* ---------- navigation ---------- */
+const TITLES={scan:'Scanner',stock:'Stock',histo:'Mouvements',prod:'Produits',save:'Sauvegarde'};
+function setTab(t){
+ if(t==='more'){$('moreMenu').hidden=!$('moreMenu').hidden;return}
+ $('moreMenu').hidden=true;S.tab=t;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t||(t==='prod'||t==='save')&&b.dataset.tab==='more'&&b.closest('.tabbar')?'page':'false'));
+ for(const x in TITLES)$('tab-'+x).hidden=x!==t;
+ $('crumb').textContent=TITLES[t];
+ if(t!=='scan')stopCam();
+ renderAll();saveUi();window.scrollTo(0,0);
+}
+function setMode(m){S.mode=m;last.code='';S.pending=[];S.invCounted='';document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));fb('','');renderSession();renderPending();saveUi()}
+
+/* ---------- session de scan ---------- */
+const MODES={
+ in:{t:'Réception de matériel',h:"Choisissez le produit reçu, puis scannez chaque équipement. Un code déjà en stock est refusé.",v:'Valider la réception'},
+ out:{t:'Sortie de matériel',h:"Indiquez la destination, puis scannez chaque équipement qui part. Seul le matériel en stock peut sortir.",v:'Valider la sortie'},
+ inv:{t:'Inventaire',h:"Choisissez un produit, scannez tout ce qui est présent sur l'étagère, puis comparez avec le stock.",v:'Corriger le stock'},
+ find:{t:'Retrouver un équipement',h:"Scannez un équipement pour voir son statut et son parcours.",v:''}
+};
+function renderProdSelect(){
+ const sel=$('fProd');sel.innerHTML='<option value="">Choisir un produit…</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+(p.serialise?'':' · par quantité')+'</option>').join('');
+ sel.value=D.produits[S.prod]?S.prod:'';S.prod=sel.value;
+}
+function renderSession(){
+ const m=MODES[S.mode],p=curProd();
+ $('sessTitle').textContent=m.t;$('sessHint').textContent=m.h;
+ $('lProd').hidden=S.mode==='find';
+ $('lProdTxt').textContent=S.mode==='out'?'Produit (uniquement pour le matériel suivi à la quantité)':'Produit';
+ $('lRef').hidden=S.mode!=='in';$('lDest').hidden=S.mode!=='out';$('lMotif').hidden=S.mode!=='out';
+ const qty=!!(p&&!p.serialise&&S.mode!=='find');
+ $('qtyZone').hidden=!qty||S.mode==='inv';
+ $('pendBtns').hidden=S.mode==='find';$('pendN').hidden=S.mode==='find';
+ $('pendTitle').textContent=S.mode==='find'?'Résultat':S.mode==='inv'?'Comptés':'À valider';
+ $('bVal').textContent=m.v;$('findRes').hidden=S.mode!=='find';
+}
+function renderPending(){
+ const L=S.pending;
+ $('pendN').textContent=L.reduce((s,x)=>s+(x.ok?(x.qty||1):0),0);
+ $('pendEmpty').hidden=L.length>0||S.mode==='find';
+ $('pend').innerHTML=S.mode==='find'?'':L.map((x,i)=>'<li><span class="c"><span class="mono">'+esc(x.serial||'')+'</span>'+(x.sub?'<br><span class="hint">'+esc(x.sub)+'</span>':'')+(x.qty?'<b>'+esc(x.label)+'</b>':'')+'</span>'+(x.qty?'<span class="tag t-mute">× '+esc(x.qty)+'</span>':'')+'<span class="tag '+(x.ok?'t-ok':'t-err')+'">'+esc(x.msg)+'</span><button class="x" data-rm="'+i+'" aria-label="Retirer">Retirer</button></li>').join('');
+ const okN=L.filter(x=>x.ok).length;
+ $('bVal').disabled=S.mode==='inv'?!S.prod:okN===0;$('bClear').disabled=!L.length;
+ if(S.mode==='inv')renderInv();else $('invRep').hidden=true;
+}
+const inStock=pid=>Object.entries(D.items).filter(([,x])=>x.produitId===pid&&x.statut==='stock');
+const qtyStock=pid=>D.mouvements.filter(m=>m.produitId===pid&&!m.serialise).reduce((s,m)=>s+(Number(m.qte)||0),0);
+const stockOf=p=>p.serialise?inStock(p.id).length:qtyStock(p.id);
+function renderInv(){
+ const p=curProd(),r=$('invRep');if(!p){r.hidden=true;return}r.hidden=false;
+ if(!p.serialise){r.innerHTML='<div class="row" style="align-items:end"><label>Quantité comptée<input id="invQty" type="number" min="0" step="1" inputmode="numeric" value="'+esc(S.invCounted)+'"></label><div class="kpi"><span class="hint">Stock enregistré</span><b>'+qtyStock(p.id)+'</b></div></div>';$('invQty').oninput=e=>{S.invCounted=e.target.value;saveUi()};return}
+ const exp=inStock(p.id).map(([id])=>id),sc=new Set(S.pending.map(x=>x.id));
+ const miss=exp.filter(id=>!sc.has(id)),extra=S.pending.filter(x=>!exp.includes(x.id)).length;
+ r.innerHTML='<div class="kpis"><div class="kpi"><span class="hint">Attendus</span><b>'+exp.length+'</b></div><div class="kpi"><span class="hint">Comptés</span><b>'+(S.pending.length-extra)+'</b></div><div class="kpi'+(miss.length?' alert':'')+'"><span class="hint">Manquants</span><b>'+miss.length+'</b></div></div>'+(miss.length?'<p class="hint" style="margin-top:8px">Manquants : <span class="mono">'+miss.slice(0,30).map(id=>esc(D.items[id].serial)).join(', ')+(miss.length>30?'…':'')+'</span></p>':'')+(extra?'<p class="hint">'+extra+' code(s) hors stock : à réceptionner séparément.</p>':'');
+}
+
+function handleCode(raw,fromCam){
+ const c=parse(raw);if(!c)return;
+ if(S.mode==='find')return find(c);
+ const id=c.serial;
+ if(S.pending.some(x=>x.id===id)){if(fromCam)return;fb('warn','Déjà dans la liste<small class="mono">'+esc(c.serial)+'</small>');beep(false);return}
+ const it=D.items[id]||null;let ok=true,msg='OK',sub='';
+ if(S.mode==='in'){
+  const p=curProd();
+  if(!p){fb('err','Choisissez d’abord le produit reçu.');beep(false);return}
+  if(!p.serialise){fb('err','Ce produit se suit à la quantité : utilisez le champ Quantité.');beep(false);return}
+  if(it&&it.statut==='stock'){ok=false;msg='Déjà en stock';sub=pName(prodById(it.produitId))}
+  else if(it)msg='Retour en stock';
+ }else if(S.mode==='out'){
+  if(!it){ok=false;msg='Inconnu'}
+  else if(it.statut!=='stock'){ok=false;msg=it.statut==='sorti'?'Déjà sorti':'Hors stock';sub=it.destination||''}
+  else sub=pName(prodById(it.produitId));
+ }else if(S.mode==='inv'){
+  const p=curProd();if(!p){fb('err','Choisissez d’abord le produit à inventorier.');beep(false);return}
+  if(!p.serialise){fb('err','Ce produit se compte à la quantité.');beep(false);return}
+  if(!it||it.produitId!==p.id||it.statut!=='stock'){ok=false;msg=!it?'Inconnu':it.produitId!==p.id?'Autre produit':'Hors stock'}
+ }
+ S.pending.unshift({id,serial:c.serial,dev:c.dev,ok,msg,sub,pid:it?.produitId});
+ fb(ok?'ok':'err',(ok?'✓ ':'✗ ')+esc(msg)+'<small class="mono">'+esc(c.serial)+(sub?' · '+esc(sub):'')+'</small>');beep(ok);renderPending();saveUi();
+}
+function find(c){
+ const it=D.items[c.serial],box=$('findRes');box.hidden=false;
+ if(!it){box.innerHTML='<p class="mono"><b>'+esc(c.serial)+'</b></p><p class="hint">Aucun équipement connu avec ce code.</p>';fb('warn','Introuvable<small class="mono">'+esc(c.serial)+'</small>');beep(false);return}
+ const st={stock:['En stock','t-ok'],sorti:['Sorti','t-blue'],perdu:['Hors service ou manquant','t-err']}[it.statut]||[it.statut,'t-mute'];
+ const hist=D.mouvements.filter(m=>(m.serials||[]).includes(c.serial)).sort((a,b)=>b.date.localeCompare(a.date));
+ box.innerHTML='<h3 style="font-size:16px">'+esc(pName(prodById(it.produitId)))+'</h3><p class="mono" style="margin:4px 0 8px">'+esc(it.serial)+'</p><p style="margin:0 0 10px"><span class="tag '+st[1]+'">'+esc(st[0])+'</span> '+(it.destination?'<span class="hint">→ '+esc(it.destination)+'</span>':'')+'</p><ul class="list">'+hist.map(h=>'<li><span class="c">'+esc(fmtD(h.date))+' · <b>'+esc(TYPE[h.type]||h.type)+'</b>'+(h.ref?' · '+esc(h.ref):'')+(h.destination?' · '+esc(h.destination):'')+(h.par?'<br><span class="hint">par '+esc(h.par)+'</span>':'')+'</span></li>').join('')+'</ul>';
+ fb('ok','✓ Trouvé<small>'+esc(pName(prodById(it.produitId)))+'</small>');beep(true);
+}
+function addMove(m){D.mouvements.push(Object.assign({id:uid(),par:D.operateur||'',date:new Date().toISOString(),jour:today()},m))}
+function validate(){
+ const now=new Date().toISOString();saveUi();
+ if(S.mode==='inv'){validateInv(now);return}
+ const ok=S.pending.filter(x=>x.ok);if(!ok.length)return;
+ if(S.mode==='out'&&!S.dest.trim()){fb('err','Indiquez la destination de la sortie.');beep(false);$('fDest').focus();return}
+ const groups={};
+ for(const x of ok.filter(x=>!x.qty)){
+  if(S.mode==='in'){D.items[x.id]={serial:x.serial,devEui:x.dev||'',produitId:S.prod,statut:'stock',ref:S.ref,destination:'',entreLe:now,maj:now};(groups[S.prod]=groups[S.prod]||[]).push(x.serial)}
+  else{const it=D.items[x.id];if(!it||it.statut!=='stock')continue;it.statut=S.motif==='Casse / hors service'?'perdu':'sorti';it.destination=S.dest;it.sortiLe=now;it.maj=now;(groups[it.produitId]=groups[it.produitId]||[]).push(x.serial)}
+ }
+ const sign=S.mode==='in'?1:-1,common={type:S.mode==='in'?'reception':'sortie',ref:S.mode==='in'?S.ref:'',destination:S.mode==='out'?S.dest:'',motif:S.mode==='out'?S.motif:''};
+ for(const pid in groups)addMove(Object.assign({produitId:pid,produitNom:pName(prodById(pid)),serialise:true,serials:groups[pid],qte:sign*groups[pid].length},common));
+ for(const x of ok.filter(x=>x.qty))addMove(Object.assign({produitId:x.pid,produitNom:pName(prodById(x.pid)),serialise:false,serials:[],qte:sign*x.qty},common));
+ persist();if(!storageOk)return;
+ const n=ok.reduce((s,x)=>s+(x.qty||1),0);
+ S.pending=S.pending.filter(x=>!x.ok);
+ fb('ok','✓ '+(S.mode==='in'?'Réception':'Sortie')+' enregistrée<small>'+n+' unité(s)</small>');beep(true);renderAll();saveUi();
+}
+function validateInv(now){
+ const p=curProd();if(!p)return;
+ if(!p.serialise){
+  const cur=qtyStock(p.id),cnt=parseInt(S.invCounted,10);
+  if(isNaN(cnt)){fb('err','Saisissez la quantité comptée.');return}
+  if(cnt===cur){fb('ok','✓ Stock juste : rien à corriger.');return}
+  addMove({type:'ajustement',produitId:p.id,produitNom:pName(p),serialise:false,serials:[],qte:cnt-cur,ref:'Inventaire',destination:'',motif:'Écart d’inventaire'});
+  persist();S.invCounted='';fb('ok','✓ Stock corrigé<small>'+(cnt-cur>0?'+':'')+(cnt-cur)+'</small>');renderAll();saveUi();return;
+ }
+ const sc=new Set(S.pending.map(x=>x.id)),miss=inStock(p.id).filter(([id])=>!sc.has(id));
+ if(!miss.length){fb('ok','✓ Inventaire juste : aucun manquant.');S.pending=[];renderAll();saveUi();return}
+ for(const[,x]of miss){x.statut='perdu';x.maj=now}
+ addMove({type:'ajustement',produitId:p.id,produitNom:pName(p),serialise:true,serials:miss.map(([,x])=>x.serial),qte:-miss.length,ref:'Inventaire',destination:'',motif:'Manquant à l’inventaire'});
+ persist();S.pending=[];fb('ok','✓ '+miss.length+' équipement(s) marqué(s) manquant(s)');renderAll();saveUi();
+}
+
+/* ---------- caméra en direct ---------- */
+let cam=null,camOn=false,last={code:'',t:0,seen:0};
+function onDecoded(text){
+ const now=Date.now();
+ // même code toujours devant l'objectif : ignoré tant qu'il reste visible
+ if(text===last.code&&now-last.seen<4000){last.seen=now;return}
+ if(now-last.t<700)return;
+ last={code:text,t:now,seen:now};handleCode(text,true);
+}
+async function startCam(){
+ if(!window.Html5Qrcode){fb('err','Lecteur de codes non chargé.');return}
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){fb('err','Caméra indisponible ici<small>La page doit être ouverte en https (GitHub Pages) dans Chrome ou Safari.</small>');return}
+ $('camPh').innerHTML='<span>Ouverture de la caméra…</span>';
+ try{
+  const F=Html5QrcodeSupportedFormats;
+  cam=cam||new Html5Qrcode('reader',{verbose:false,formatsToSupport:[F.QR_CODE,F.DATA_MATRIX,F.CODE_128,F.CODE_39,F.EAN_13,F.EAN_8,F.UPC_A,F.ITF],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  await cam.start({facingMode:'environment'},{fps:12},onDecoded,()=>{});
+  camOn=true;$('camPh').hidden=true;$('camCtl').hidden=false;
+  try{const caps=cam.getRunningTrackCapabilities?.();$('bTorch').hidden=!caps?.torch}catch(e){}
+ }catch(e){
+  camOn=false;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra refusée ou introuvable.<br>Autorisez la caméra pour ce site dans le navigateur.</span><button class="blue" id="bCam2">Réessayer</button>';$('bCam2').onclick=startCam;
+ }
+}
+async function stopCam(){
+ if(cam&&camOn){try{await cam.stop()}catch(e){}}
+ camOn=false;$('camCtl').hidden=true;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button>';$('bCam').onclick=startCam;
+}
+let torch=false;
+$('bTorch').addEventListener('click',async()=>{try{torch=!torch;await cam.applyVideoConstraints({advanced:[{torch}]})}catch(e){torch=false}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
+let fileReader=null;
+async function decodePhoto(file){
+ if(!window.Html5Qrcode)return;
+ const wasOn=camOn;if(wasOn)await stopCam();
+ fb('warn','Lecture de la photo…');
+ try{fileReader=fileReader||new Html5Qrcode('readerFile',{verbose:false});const t=await fileReader.scanFile(file,false);handleCode(t)}
+ catch(e){fb('err','Aucun code lisible sur la photo<small>Rapprochez-vous de l’étiquette, sans reflet, ou saisissez le code.</small>');beep(false)}
+}
+const rf=document.createElement('div');rf.id='readerFile';rf.hidden=true;document.body.appendChild(rf);
+
+/* ---------- stock ---------- */
+function renderStock(){
+ const q=$('sq').value.trim().toLowerCase();
+ const all=prodList(),rows=all.filter(p=>!q||(p.nom+' '+p.fournisseur+' '+p.categorie).toLowerCase().includes(q));
+ $('stockBody').innerHTML=rows.map(p=>{const n=stockOf(p),s=Number(p.seuil)||0,low=s>0&&n<=s;return'<tr class="click" data-p="'+esc(p.id)+'"><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td class="n"><b>'+n+'</b></td><td class="n">'+(s||'–')+'</td><td><span class="tag '+(low?(n<s?'t-err':'t-warn'):'t-ok')+'">'+(low?(n<s?'Sous le seuil':'Au seuil'):'OK')+'</span></td></tr>'}).join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
+ const items=Object.values(D.items).filter(x=>x.statut==='stock').length,lowN=all.filter(p=>{const s=Number(p.seuil)||0;return s>0&&stockOf(p)<=s}).length;
+ $('kItems').textContent=items;$('kProds').textContent=all.length;$('kLow').textContent=lowN;$('kLowBox').classList.toggle('alert',lowN>0);
+ $('sideLow').hidden=!lowN;$('sideLow').textContent=lowN;$('pillStock').textContent=items+' en stock';
+}
+function showSerials(pid){
+ const p=prodById(pid),b=$('serialBox');if(!p)return;b.hidden=false;
+ if(!p.serialise){b.innerHTML='<h3 style="font-size:15px">'+esc(pName(p))+'</h3><p class="hint">Suivi à la quantité : '+qtyStock(p.id)+' en stock.</p>';return}
+ const L=inStock(pid).sort((a,b)=>String(b[1].entreLe).localeCompare(String(a[1].entreLe)));
+ b.innerHTML='<h3 style="font-size:15px">'+esc(pName(p))+' · '+L.length+' en stock</h3><ul class="list" style="margin-top:8px">'+L.map(([,x])=>'<li><span class="c mono">'+esc(x.serial)+'</span><span class="hint">'+esc(x.ref||'')+' · '+esc(fmtD(x.entreLe))+'</span></li>').join('')+'</ul>';
+ b.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+/* ---------- mouvements ---------- */
+function histoRows(){const t=$('hType').value,q=$('hq').value.trim().toLowerCase();return D.mouvements.filter(m=>(!t||m.type===t)&&(!q||[m.produitNom,m.ref,m.destination,m.motif,m.par,(m.serials||[]).join(' ')].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
+function renderHisto(){
+ const L=histoRows().slice(0,500);
+ $('histoBody').innerHTML=L.map(m=>'<tr><td>'+esc(fmtD(m.date))+'</td><td><span class="tag '+(m.type==='reception'?'t-ok':m.type==='sortie'?'t-blue':'t-warn')+'">'+esc(TYPE[m.type]||m.type)+'</span>'+(m.motif?'<div class="hint">'+esc(m.motif)+'</div>':'')+'</td><td>'+esc(m.produitNom)+((m.serials||[]).length?'<div class="hint mono">'+esc(m.serials.slice(0,3).join(', '))+(m.serials.length>3?' +'+(m.serials.length-3):'')+'</div>':'')+'</td><td class="n"><b>'+(m.qte>0?'+':'')+esc(m.qte)+'</b></td><td>'+esc([m.ref,m.destination].filter(Boolean).join(' · '))+'</td><td>'+esc(m.par||'')+'</td></tr>').join('')||'<tr><td colspan="6" class="hint">Aucun mouvement.</td></tr>';
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportCsv(){
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv=['Date;Mouvement;Produit;Quantité;N° de série;Référence;Destination;Motif;Par',...histoRows().map(m=>[fmtD(m.date),TYPE[m.type]||m.type,m.produitNom,m.qte,(m.serials||[]).join(' '),m.ref,m.destination,m.motif,m.par].map(q).join(';'))].join('\r\n');
+ download('mouvements-stock-'+today()+'.csv','\ufeff'+csv,'text/csv;charset=utf-8');
+}
+
+/* ---------- produits ---------- */
+let editId='';
+function renderProds(){
+ $('prodBody').innerHTML=prodList().map(p=>'<tr><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td>'+(p.serialise?'N° de série':'Quantité')+'</td><td class="n">'+(Number(p.seuil)||'–')+'</td><td><button class="x" data-edit="'+esc(p.id)+'">Modifier</button></td></tr>').join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
+}
+function editProd(id){const p=D.produits[id];if(!p)return;editId=id;$('pTitle').textContent='Modifier le produit';$('pNom').value=p.nom;$('pFour').value=p.fournisseur;$('pCat').value=p.categorie;$('pSeuil').value=p.seuil||0;$('pSer').value=p.serialise?'1':'0';$('pNom').focus()}
+function resetProd(){editId='';$('pForm').reset();$('pTitle').textContent='Ajouter un produit'}
+$('pForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const d={nom:$('pNom').value.trim(),fournisseur:$('pFour').value.trim().toUpperCase(),categorie:$('pCat').value.trim(),seuil:Math.max(0,parseInt($('pSeuil').value,10)||0),serialise:$('pSer').value==='1'};
+ if(!d.nom)return;
+ D.produits[editId||uid()]=d;persist();resetProd();$('pMsg').textContent='Produit enregistré.';renderAll();
+});
+
+/* ---------- sauvegarde ---------- */
+function renderSave(){
+ $('fOp').value=D.operateur||'';
+ const n=(D.operateur||'').trim();$('meName').textContent=n||'Opérateur non renseigné';$('meAv').textContent=n?n.slice(0,2).toUpperCase():'?';
+ $('lastSave').textContent=D.derniereSauvegarde?'Dernière sauvegarde téléchargée le '+fmtD(D.derniereSauvegarde)+'.':'Aucune sauvegarde téléchargée pour l’instant.';
+}
+$('fOp').addEventListener('input',e=>{D.operateur=e.target.value.trim();persist();renderSave()});
+$('bBackup').addEventListener('click',()=>{D.derniereSauvegarde=new Date().toISOString();persist();download('sauvegarde-stock-'+today()+'.json',JSON.stringify(D,null,1),'application/json');renderSave()});
+let restoreArm=null;
+$('fRestore').addEventListener('change',async e=>{
+ const f=e.target.files?.[0];e.target.value='';if(!f)return;const m=$('saveMsg');m.hidden=false;
+ try{const d=JSON.parse(await f.text());if(!d||!d.produits||!d.items||!Array.isArray(d.mouvements))throw 0;
+  restoreArm=d;m.className='fb warn';m.innerHTML='Remplacer le stock de cet appareil par cette sauvegarde ?<small>'+Object.keys(d.produits).length+' produits · '+Object.keys(d.items).length+' équipements · '+d.mouvements.length+' mouvements</small><div class="row" style="margin-top:8px"><button class="pri" id="bRestoreOk">Remplacer</button><button id="bRestoreNo">Annuler</button></div>';
+  $('bRestoreOk').onclick=()=>{D=restoreArm;restoreArm=null;persist();m.className='fb ok';m.textContent='Sauvegarde restaurée.';S.pending=[];renderAll()};
+  $('bRestoreNo').onclick=()=>{restoreArm=null;m.hidden=true};
+ }catch(err){m.className='fb err';m.textContent='Ce fichier n’est pas une sauvegarde valide.'}
+});
+
+/* ---------- événements ---------- */
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setMode(b.dataset.mode)});
+$('fProd').addEventListener('change',e=>{S.prod=e.target.value;if(S.mode==='inv'){S.pending=[];S.invCounted=''}renderSession();renderPending();saveUi()});
+['fRef','fDest','fMotif'].forEach(i=>$(i).addEventListener('input',saveUi));
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';handleCode(v)}});
+$('bAdd').addEventListener('click',()=>{const v=$('code').value;$('code').value='';handleCode(v)});
+$('bCam').onclick=startCam;$('bCamOff').addEventListener('click',stopCam);
+$('bPhoto').addEventListener('click',()=>$('fPhoto').click());
+$('fPhoto').addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';if(f)decodePhoto(f)});
+$('bQty').addEventListener('click',()=>{
+ const p=curProd(),n=parseInt($('fQty').value,10);if(!p||!(n>0))return;
+ if(S.mode==='out'){const dispo=qtyStock(p.id)-S.pending.filter(x=>x.pid===p.id&&x.qty).reduce((s,x)=>s+x.qty,0);if(n>dispo){fb('err','Pas assez en stock<small>'+dispo+' disponible(s)</small>');beep(false);return}}
+ S.pending.unshift({id:'q'+uid(),serial:'',label:pName(p),qty:n,pid:p.id,ok:true,msg:'OK'});fb('ok','✓ '+n+' × '+esc(pName(p)));beep(true);renderPending();saveUi();
+});
+$('pend').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.pending.splice(+b.dataset.rm,1);renderPending();saveUi()}});
+$('bClear').addEventListener('click',()=>{S.pending=[];renderPending();saveUi()});
+$('bVal').addEventListener('click',validate);
+$('sq').addEventListener('input',renderStock);
+$('stockBody').addEventListener('click',e=>{const r=e.target.closest('tr[data-p]');if(r)showSerials(r.dataset.p)});
+$('hType').addEventListener('change',renderHisto);$('hq').addEventListener('input',renderHisto);
+$('bCsv').addEventListener('click',exportCsv);
+$('prodBody').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)editProd(b.dataset.edit)});
+$('pCancel').addEventListener('click',resetProd);
+window.addEventListener('storage',e=>{if(e.key===KEY){load();renderAll()}});
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
+
+function renderAll(){renderProdSelect();renderSession();renderPending();renderStock();renderHisto();renderProds();renderSave()}
+load();
+$('fRef').value=S.ref||'';$('fDest').value=S.dest||'';$('fMotif').value=S.motif||'Livraison client';
+document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
+setTab(TITLES[S.tab]?S.tab:'scan');
+}
+</script>
+</body>
+</html>
