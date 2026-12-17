@@ -102,8 +102,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
 .cam .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#d4d4d4;text-align:center;padding:16px}
 .flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
 .flash.ok{background:#16a34a55;opacity:1;transition:none}.flash.err{background:#dc262655;opacity:1;transition:none}
-.camctl{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;justify-content:space-between}
-.camctl button{background:#ffffffe6}.camctl button.blue{background:var(--blue)}
+.camctl{display:flex;gap:8px}
+.camctl{align-items:center}.camctl button.blue{background:var(--blue);color:#fff}.camctl button.big{flex:1;height:52px;font-size:17px;font-weight:600}
+.scanzone{position:absolute;left:8%;top:18%;width:84%;height:64%;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 100vmax #00000059;pointer-events:none;z-index:1;transition:border-color .15s}
+.scanzone.on{border-color:#4ade80;border-width:3px}
+.camres{z-index:3}
 .camres{position:absolute;left:10px;right:10px;top:10px;border-radius:8px;padding:8px 12px;font-weight:600;font-size:14px;background:#ffffffeb;color:var(--ink);box-shadow:0 2px 8px #0003}
 .camres.ok{background:#dcfce7f2;color:var(--ok)}.camres.err{background:#fee4e2f2;color:var(--err)}.camres.warn{background:#fef0c7f2;color:var(--warn)}
 .camres small{display:block;font-weight:400}
@@ -143,8 +146,9 @@ ul.list li .c{flex:1}
      <div class="ph" id="camPh"><span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button></div>
      <div class="flash" id="flash"></div>
      <div class="camres" id="camRes" hidden></div>
-     <div class="camctl" id="camCtl" hidden><button id="bCamOff">Arrêter</button><button id="bZoom" hidden>Zoom ×2</button><button class="blue" id="bSnap">Capturer</button><button id="bTorch" hidden>Lampe</button></div>
+     <div class="scanzone" id="scanZone" hidden></div>
     </div>
+    <div class="camctl" id="camCtl" hidden><button id="bCamOff">Arrêter</button><button class="blue big" id="bScan">Scanner</button><button id="bTorch" hidden>Lampe</button></div>
     <div class="row" style="align-items:end">
      <label style="flex:3 1 220px">Ou douchette / saisie<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code puis Entrée"></label>
      <button class="pri" id="bAdd" style="flex:0 0 auto">Ajouter</button>
@@ -353,7 +357,7 @@ const MODES={
  find:{t:'Retrouver',h:"Scannez un n° de série pour voir son parcours, ou un code de boîte pour voir le stock du modèle.",v:''}
 };
 function renderProdSelect(){
- const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Détection automatique',inv:'Tout le stock',out:'Aucun'}[S.mode]||'Aucun')+'</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
+ const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Selon le code scanné',inv:'Tout le stock',out:'Aucun'}[S.mode]||'Aucun')+'</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
  sel.value=D.produits[S.prod]?S.prod:'';S.prod=sel.value;
 }
 function renderSession(){
@@ -515,8 +519,8 @@ function validateInv(now){
 
 /* ---------- caméra en direct ----------
  Décodage en pleine résolution : BarcodeDetector natif s'il existe (Android), puis zxing-cpp (WebAssembly).
- Les codes-barres fins (n° de série) sont aussi cherchés dans des bandes agrandies. */
-let camOn=false,stream=null,track=null,loopOn=false,last={code:'',t:0,seen:0},votes={},bd=null,zx=null,frameN=0;
+ La lecture ne se fait que sur demande (bouton Scanner), dans le cadre affiché. */
+let camOn=false,stream=null,track=null,last={code:''},bd=null;
 const video=document.createElement('video');video.setAttribute('playsinline','');video.setAttribute('muted','');video.muted=true;video.autoplay=true;
 $('reader').appendChild(video);
 const BD_FORMATS=['qr_code','data_matrix','code_128','code_39','code_93','codabar','ean_13','ean_8','upc_a','upc_e','itf'];
@@ -548,35 +552,6 @@ function crop(srcEl,W,H,[fx,fy,fw,fh],k=1,rot=false){
  c.drawImage(srcEl,Math.round(W*fx),Math.round(H*fy),sw,sh,0,0,ow,oh);
  return cv;
 }
-/* zones essayées en direct, une par image, à tour de rôle */
-const LIVE=[[[.05,.15,.9,.7],1],[[.15,.3,.7,.4],1.5],[[0,0,1,1],.75]];
-async function tick(){
- if(!camOn){loopOn=false;return}
- const W=video.videoWidth,H=video.videoHeight;
- if(W&&H){
-  try{
-   let r=null;
-   if(bd){try{const x=await bd.detect(video);if(x.length)r={text:x[0].rawValue,fmt:x[0].format}}catch(e){}}
-   if(!r){const[z,k]=LIVE[frameN++%LIVE.length];r=await zxDecode(crop(video,W,H,z,k))}
-   if(r)onDecoded(r.text,r.fmt);
-  }catch(e){}
- }
- setTimeout(tick,40);
-}
-/* codes-barres 1D : acceptés après 2 lectures identiques (évite les fausses lectures) */
-function onDecoded(text,fmt){
- const now=Date.now();
- if(!/QR|DATA_MATRIX|AZTEC/i.test(String(fmt||''))&&!(text===last.code&&now-last.seen<1500)){
-  for(const k in votes)if(now-votes[k].t>2500)delete votes[k];
-  const v=votes[text]=votes[text]||{n:0,t:now};v.n++;v.t=now;
-  if(v.n<2)return;
-  votes={};
- }
- // même code toujours devant l'objectif : ignoré tant qu'il reste visible
- if(text===last.code&&now-last.seen<1500){last.seen=now;return}
- if(now-last.t<700)return;
- last={code:text,t:now,seen:now};handleCode(text,true);
-}
 async function startCam(){
  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){fb('err','Caméra indisponible ici<small>La page doit être ouverte en https dans Chrome ou Safari.</small>');return}
  $('camPh').innerHTML='<span>Ouverture de la caméra…</span>';
@@ -588,9 +563,7 @@ async function startCam(){
   const caps=track.getCapabilities?.()||{};
   try{if((caps.focusMode||[]).includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
   $('bTorch').hidden=!caps.torch;
-  zoomCaps=caps.zoom&&caps.zoom.max>=2?caps.zoom:null;$('bZoom').hidden=!zoomCaps;zoomOn=false;$('bZoom').textContent='Zoom ×2';
-  camOn=true;$('camPh').hidden=true;$('camCtl').hidden=false;
-  if(!loopOn){loopOn=true;tick()}
+  camOn=true;$('camPh').hidden=true;$('camCtl').hidden=false;$('scanZone').hidden=false;
  }catch(e){
   camOn=false;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra refusée ou introuvable.<br>Autorisez la caméra pour ce site dans le navigateur.</span><button class="blue" id="bCam2">Réessayer</button>';$('bCam2').onclick=startCam;
  }
@@ -598,14 +571,46 @@ async function startCam(){
 function stopCam(){
  try{stream?.getTracks().forEach(t=>t.stop())}catch(e){}
  stream=null;track=null;camOn=false;video.srcObject=null;
- $('camCtl').hidden=true;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button>';$('bCam').onclick=startCam;
+ $('camCtl').hidden=true;$('scanZone').hidden=true;$('camPh').hidden=false;$('camPh').innerHTML='<span>Caméra arrêtée</span><button class="blue" id="bCam">Activer la caméra</button>';$('bCam').onclick=startCam;
 }
-let torch=false,zoomOn=false,zoomCaps=null;
+let torch=false;
 $('bTorch').addEventListener('click',async()=>{try{torch=!torch;await track.applyConstraints({advanced:[{torch}]})}catch(e){torch=false}});
-$('bZoom').addEventListener('click',async()=>{if(!zoomCaps||!track)return;zoomOn=!zoomOn;try{await track.applyConstraints({advanced:[{zoom:zoomOn?Math.min(2,zoomCaps.max):Math.max(1,zoomCaps.min)}]})}catch(e){zoomOn=false}$('bZoom').textContent=zoomOn?'Zoom ×1':'Zoom ×2'});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
 
-/* lecture approfondie d'une image : plusieurs zones, agrandies, droites et tournées */
+/* cadre de visée affiché : seule cette zone est lue (fractions de la vidéo affichée) */
+const ZONE={x:.08,y:.18,w:.84,h:.64};
+function zoneInVideo(){
+ const W=video.videoWidth,H=video.videoHeight,cw=video.clientWidth||W,ch=video.clientHeight||H;
+ const s=Math.max(cw/W,ch/H),dw=W*s,dh=H*s,ox=(dw-cw)/2,oy=(dh-ch)/2;
+ const x=(cw*ZONE.x+ox)/dw,y=(ch*ZONE.y+oy)/dh;
+ return[Math.max(0,x),Math.max(0,y),Math.min(1-x,cw*ZONE.w/dw),Math.min(1-y,ch*ZONE.h/dh)];
+}
+const NOREAD='Aucun code lu<small>Placez le code dans le cadre, net et sans reflet (environ 20 cm), puis réessayez. Ou saisissez le n° à la main.</small>';
+/* lecture à la demande : jusqu'à 2,5 s d'essais dans le cadre, puis arrêt.
+ Un code-barres classique doit être lu 2 fois à l'identique, ou une seule fois sans autre lecture contradictoire. */
+let scanning=false;
+async function scanNow(){
+ if(!camOn||scanning)return;
+ const W=video.videoWidth,H=video.videoHeight;if(!W)return;
+ scanning=true;$('bScan').disabled=true;$('bScan').textContent='Lecture…';$('scanZone').classList.add('on');
+ const z=zoneInVideo(),end=Date.now()+2500,seen={};let res=null,n=0;
+ try{
+  // un code un peu plus grand que le cadre (QR de près) : 1 essai sur 4 avec le cadre élargi
+  const g=[Math.max(0,z[0]-z[2]*.2),Math.max(0,z[1]-z[3]*.2)];const zw=[g[0],g[1],Math.min(1-g[0],z[2]*1.4),Math.min(1-g[1],z[3]*1.4)];
+  while(Date.now()<end&&!res){
+   const i=n++%4,zz=i===3?zw:z,k=[1,1.6,2.2,1][i],s=Math.min(k,2600/Math.max(W*zz[2],1));
+   const r=await decodeCanvas(crop(video,W,H,zz,s));
+   if(r){if(/QR|DATA_?MATRIX|AZTEC/i.test(String(r.fmt)))res=r;else{seen[r.text]=(seen[r.text]||0)+1;if(seen[r.text]>=2)res=r}}
+   await new Promise(r=>setTimeout(r,30));
+  }
+  if(!res){const ks=Object.keys(seen);if(ks.length===1)res={text:ks[0]}}
+ }finally{scanning=false;$('bScan').disabled=false;$('bScan').textContent='Scanner';$('scanZone').classList.remove('on')}
+ if(res)handleCode(res.text);else{fb('err',NOREAD);beep(false)}
+}
+$('bScan').addEventListener('click',scanNow);
+$('reader').addEventListener('click',scanNow);
+
+/* lecture approfondie d'une photo : plusieurs zones, agrandies, droites et tournées */
 const DEEP=[[[0,0,1,1],1],[[.1,.25,.8,.5],1.5],[[.2,.35,.6,.3],2.2],[[0,.15,1,.35],1.6],[[0,.5,1,.35],1.6],[[.25,.1,.5,.4],2.2],[[.25,.5,.5,.4],2.2],[[.1,.1,.8,.8],1,true]];
 async function deepDecode(el,W,H){
  for(const[z,k,rot]of DEEP){
@@ -616,14 +621,6 @@ async function deepDecode(el,W,H){
  }
  return null;
 }
-const NOREAD='Aucun code lu<small>Rapprochez ou éloignez légèrement (le code doit être net), évitez les reflets'+'. Essayez le zoom, ou saisissez le n° à la main.</small>';
-$('bSnap').addEventListener('click',async()=>{
- const W=video.videoWidth,H=video.videoHeight;if(!W)return;
- const still=document.createElement('canvas');still.width=W;still.height=H;still.getContext('2d').drawImage(video,0,0);
- fb('warn','Lecture de l’image…');await initBD();
- const r=await deepDecode(still,W,H);
- if(r){last={code:r.text,t:Date.now(),seen:Date.now()};handleCode(r.text)}else{fb('err',NOREAD);beep(false)}
-});
 async function decodePhoto(file){
  fb('warn','Lecture de la photo…');await initBD();zwReady();
  const url=URL.createObjectURL(file);
