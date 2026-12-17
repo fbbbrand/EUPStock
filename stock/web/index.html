@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion du stock · Europrod SI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#171717;--mute:#525252;--soft:#737373;--line:#e5e5e5;--bg:#f8f8f8;--panel:#fff;--hover:#f3f3f3;--blue:#1d4ed8;--blue-bg:#dbe4fb;--ok:#166534;--ok-bg:#dcfce7;--err:#b42318;--err-bg:#fee4e2;--warn:#8a4b00;--warn-bg:#fef0c7}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.2}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{height:36px;border:0;border-radius:8px;background:var(--panel);box-shadow:0 0 0 1px var(--line);padding:0 10px;width:100%}
+textarea{height:auto;min-height:84px;padding:8px 10px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 2px var(--blue)}
+button{height:34px;border:0;border-radius:8px;background:var(--hover);padding:0 12px;cursor:pointer;font-weight:500;white-space:nowrap}
+button:hover{background:#ececec}
+button.pri{background:var(--ink);color:#fff}button.pri:hover{background:#333}
+button.danger{background:var(--err-bg);color:var(--err)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--mute)}
+a{color:var(--blue)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--bg);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:600}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.grp{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mute);padding:12px 10px 4px}
+aside button,aside a.nav{display:flex;justify-content:space-between;align-items:center;background:transparent;text-align:start;height:34px;padding:0 10px;color:#404040;font-weight:400;border-radius:8px;text-decoration:none}
+aside button:hover,aside a.nav:hover{background:var(--hover)}
+aside button[aria-current=page]{background:var(--panel);box-shadow:0 0 0 1px var(--line);color:var(--ink);font-weight:600}
+.badge{font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;background:var(--err-bg);color:var(--err)}
+.me{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;display:flex;align-items:center;gap:8px;padding-inline:10px;font-size:13px;color:var(--mute)}
+.av{width:26px;height:26px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.main{display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.crumb{font-size:13px;color:var(--soft)}.crumb b{color:var(--ink);font-weight:600}
+.sp{flex:1}
+.pill{font-size:12px;padding:2px 10px;border-radius:999px;background:var(--hover);color:var(--mute)}
+.content{padding:20px 24px 48px;max-width:1400px;width:100%}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}aside .grp,aside .me{display:none}.content{padding:14px}}
+
+.card{background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line);padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.row>*{flex:1 1 160px}
+.row>button{flex:0 0 auto}
+.hint{font-size:12px;color:var(--soft);margin:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--ok)}.t-err{background:var(--err-bg);color:var(--err)}.t-warn{background:var(--warn-bg);color:var(--warn)}.t-mute{background:var(--hover);color:var(--mute)}.t-blue{background:var(--blue-bg);color:#1e40af}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:start;font-size:12px;color:var(--mute);font-weight:500;padding:9px 12px;border-bottom:1px solid var(--line);background:#fafafa;white-space:nowrap;position:sticky;top:0}
+th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--ink)}
+td{padding:8px 12px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
+tr.sel td{background:#f5f8ff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line);padding:14px 16px}
+.kpi b{display:block;font-size:26px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi.alert b{color:var(--err)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.bar{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 48px;gap:10px;align-items:center;padding:5px 0}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--blue)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+.toolbar>label{flex:0 1 200px}.toolbar>label.grow{flex:1 1 260px}
+.toast{position:fixed;right:20px;bottom:20px;z-index:60;border-radius:10px;padding:10px 14px;font-weight:600;box-shadow:0 8px 24px #0002;max-width:420px}
+.toast small{display:block;font-weight:400}
+.ok{background:var(--ok-bg);color:var(--ok)}.err{background:var(--err-bg);color:var(--err)}.warn{background:var(--warn-bg);color:var(--warn)}
+/* panneau latéral (fiche produit) */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--panel);box-shadow:-12px 0 32px #0002;z-index:40;display:flex;flex-direction:column}
+.drawer header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.drawer .body{overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:16px}
+.tabs{display:inline-flex;gap:2px;background:var(--hover);border-radius:9px;padding:3px}
+.tabs button{height:30px;background:transparent;color:var(--mute)}
+.tabs button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px #0001}
+.shade{position:fixed;inset:0;background:#0003;z-index:39}
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:#0004}
+.modal form{width:100%;max-width:440px;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<div class="app">
+<aside aria-label="Menu Europrod SI">
+ <div class="brand"><span class="logo">E</span>Europrod SI</div>
+ <span class="grp">STOCK</span>
+ <button data-view="dash" aria-current="page"><span>Tableau de bord</span></button>
+ <button data-view="stock"><span>Stock par produit</span><span class="badge" id="sideLow" hidden></span></button>
+ <button data-view="units"><span>Équipements</span></button>
+ <button data-view="moves"><span>Mouvements</span></button>
+ <span class="grp">OUTILS</span>
+ <a class="nav" href="../">Appli de scan (téléphone)</a>
+ <button data-view="settings"><span>Paramètres</span></button>
+ <div class="me"><span class="av" id="meAv">?</span><span id="meName">Opérateur non renseigné</span></div>
+</aside>
+<div class="main">
+ <div class="top"><span class="crumb">Stock / <b id="crumb">Tableau de bord</b></span><span class="sp"></span><span class="pill" id="pillSync">…</span><button id="bRefresh" title="Recharger les données">Actualiser</button></div>
+ <div class="content">
+
+<section id="v-dash">
+ <div class="kpis">
+  <div class="kpi"><span class="hint">Boîtes en stock</span><b id="kStock">–</b></div>
+  <div class="kpi"><span class="hint">Modèles suivis</span><b id="kProds">–</b></div>
+  <div class="kpi" id="kLowBox"><span class="hint">Modèles sous le seuil</span><b id="kLow">–</b></div>
+  <div class="kpi"><span class="hint">Entrées · 30 jours</span><b id="kIn">–</b></div>
+  <div class="kpi"><span class="hint">Sorties · 30 jours</span><b id="kOut">–</b></div>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2 style="font-size:15px;margin-bottom:10px">Stock par fournisseur</h2><div id="dashSup"></div></div>
+  <div class="card" style="padding:0"><h2 style="font-size:15px;padding:16px 16px 10px">À réapprovisionner</h2><div class="scroll"><table><thead><tr><th>Produit</th><th class="n">En stock</th><th class="n">Seuil</th></tr></thead><tbody id="dashLow"></tbody></table></div></div>
+ </div>
+ <div class="card" style="padding:0;margin-top:16px"><div style="display:flex;align-items:center;padding:16px 16px 10px"><h2 style="font-size:15px">Derniers mouvements</h2><span class="sp"></span><button data-go="moves">Tout voir</button></div><div class="scroll"><table><thead><tr><th>Date</th><th>Mouvement</th><th>Produit</th><th class="n">Qté</th><th>Référence · destination</th><th>Par</th></tr></thead><tbody id="dashMoves"></tbody></table></div></div>
+</section>
+
+<section id="v-stock" hidden>
+ <div class="toolbar">
+  <label class="grow">Rechercher<input id="sQ" placeholder="Produit, fournisseur, catégorie, code boîte" autocomplete="off"></label>
+  <label>Fournisseur<select id="sSup"></select></label>
+  <label>Afficher<select id="sShow"><option value="">Tous les produits</option><option value="stock">En stock</option><option value="low">Sous le seuil</option><option value="empty">Stock à zéro</option></select></label>
+  <button class="pri" id="bNewProd">+ Nouveau produit</button>
+  <button id="bCsvStock">Exporter CSV</button>
+ </div>
+ <div class="card" style="padding:0"><div class="scroll"><table><thead><tr>
+  <th class="sort" data-sort="nom">Produit</th><th class="sort" data-sort="fournisseur">Fournisseur</th><th class="sort" data-sort="categorie">Catégorie</th><th>Code boîte</th>
+  <th class="n sort" data-sort="stock">En stock</th><th class="n">dont avec n° de série</th><th class="n sort" data-sort="sortis">Sortis</th><th class="n">Seuil</th><th>État</th>
+ </tr></thead><tbody id="stockBody"></tbody></table></div></div>
+ <p class="hint" style="margin-top:8px">Cliquez sur un produit pour ouvrir sa fiche : modifier, ajouter ou sortir des boîtes, corriger la quantité.</p>
+</section>
+
+<section id="v-units" hidden>
+ <div class="toolbar">
+  <label class="grow">Rechercher<input id="uQ" placeholder="N° de série, produit, BL, destination" autocomplete="off"></label>
+  <label>Produit<select id="uProd"></select></label>
+  <label>Statut<select id="uSt"><option value="stock">En stock</option><option value="sorti">Sortis</option><option value="perdu">Hors service ou manquants</option><option value="">Tous</option></select></label>
+  <label>N° de série<select id="uSn"><option value="">Tous</option><option value="1">Avec n° de série</option><option value="0">Sans n° de série</option></select></label>
+ </div>
+ <div class="card" id="bulk" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:10px 12px">
+  <b id="bulkN"></b><span class="sp"></span>
+  <button id="bBulkOut">Sortir vers…</button><button id="bBulkBack">Remettre en stock</button><button id="bBulkLost">Hors service / manquant</button><button class="danger" id="bBulkDel">Supprimer</button><button id="bBulkNone">Désélectionner</button>
+ </div>
+ <div class="card" style="padding:0"><div class="scroll"><table><thead><tr>
+  <th style="width:32px"><input type="checkbox" id="uAll" aria-label="Tout sélectionner" style="height:16px;width:16px;box-shadow:none"></th>
+  <th>N° de série</th><th>Produit</th><th>Statut</th><th>BL ou commande</th><th>Destination</th><th>Entrée</th><th>Sortie</th>
+ </tr></thead><tbody id="unitBody"></tbody></table></div></div>
+ <div class="row" style="margin-top:8px;align-items:center"><p class="hint" id="uInfo"></p><span class="sp"></span><button id="uPrev">Précédent</button><button id="uNext">Suivant</button></div>
+</section>
+
+<section id="v-moves" hidden>
+ <div class="toolbar">
+  <label class="grow">Rechercher<input id="mQ" placeholder="Produit, n° de série, BL, destination, opérateur" autocomplete="off"></label>
+  <label>Type<select id="mType"><option value="">Tous</option><option value="reception">Réceptions</option><option value="sortie">Sorties</option><option value="ajustement">Ajustements</option></select></label>
+  <label>Produit<select id="mProd"></select></label>
+  <label>Du<input type="date" id="mFrom"></label>
+  <label>Au<input type="date" id="mTo"></label>
+  <button id="bCsvMoves">Exporter CSV</button>
+ </div>
+ <div class="card" style="padding:0"><div class="scroll"><table><thead><tr><th>Date</th><th>Mouvement</th><th>Produit</th><th class="n">Qté</th><th>N° de série</th><th>Référence · destination</th><th>Par</th></tr></thead><tbody id="moveBody"></tbody></table></div></div>
+ <p class="hint" id="mInfo" style="margin-top:8px"></p>
+</section>
+
+<section id="v-settings" hidden>
+ <div class="grid2">
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <h2 style="font-size:15px">Opérateur</h2>
+   <label>Prénom affiché dans les mouvements faits depuis cet ordinateur<input id="fOp" autocomplete="off" placeholder="ex. Élodie"></label>
+   <h2 style="font-size:15px;margin-top:6px">Accès</h2>
+   <p style="margin:0">Les données sont dans la base partagée de l’équipe, la même que l’appli de scan. Le code d’accès est gardé dans ce navigateur.</p>
+   <button id="bForget" style="align-self:flex-start">Oublier le code sur cet ordinateur</button>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <h2 style="font-size:15px">Exports</h2>
+   <div class="row"><button id="bCsvUnits">Équipements (CSV)</button><button id="bJson">Sauvegarde complète (JSON)</button></div>
+   <p class="hint">La sauvegarde JSON se restaure depuis l’appli de scan (Plus → Sauvegarde).</p>
+  </div>
+ </div>
+</section>
+
+ </div>
+</div>
+</div>
+
+<div class="shade" id="shade" hidden></div>
+<div class="drawer" id="drawer" hidden role="dialog" aria-labelledby="dTitle">
+ <header><div style="flex:1"><h2 id="dTitle" style="font-size:17px"></h2><span class="hint" id="dSub"></span></div><button id="dClose" aria-label="Fermer">Fermer</button></header>
+ <div class="body">
+  <div class="kpis" style="margin:0;grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi"><span class="hint">En stock</span><b id="dStock">0</b></div><div class="kpi"><span class="hint">Sortis</span><b id="dOut">0</b></div><div class="kpi"><span class="hint">Seuil</span><b id="dSeuil">–</b></div></div>
+  <div class="tabs" role="group" aria-label="Actions"><button data-dt="in" aria-pressed="true">Ajouter</button><button data-dt="out" aria-pressed="false">Sortir</button><button data-dt="fix" aria-pressed="false">Corriger</button><button data-dt="edit" aria-pressed="false">Fiche</button></div>
+
+  <form id="dIn" class="card" style="display:flex;flex-direction:column;gap:10px">
+   <div class="row"><label>Boîtes sans n° de série<input type="number" id="inQty" min="0" step="1" value="0" inputmode="numeric"></label><label>BL ou commande<input id="inRef" autocomplete="off" placeholder="ex. BDL-20270122-1"></label></div>
+   <label>N° de série (un par ligne, ou à la douchette)<textarea id="inSn" placeholder="283B96D113FC&#10;283B96D0F16B"></textarea></label>
+   <div class="row"><button class="pri" type="submit">Enregistrer l’entrée</button><span class="hint" id="inInfo"></span></div>
+  </form>
+
+  <form id="dOutF" class="card" style="display:flex;flex-direction:column;gap:10px" hidden>
+   <div class="row"><label>Destination (client, chantier, affaire)<input id="outDest" autocomplete="off" required placeholder="ex. Hôtel Les Tilleuls"></label><label>Motif<select id="outMotif"><option>Livraison client</option><option>Casse / hors service</option><option>Retour fournisseur</option><option>Prêt ou démo</option><option>Autre</option></select></label></div>
+   <label>Boîtes sans n° de série à sortir<input type="number" id="outQty" min="0" step="1" value="0" inputmode="numeric"></label>
+   <div><span class="hint">Boîtes avec n° de série à sortir</span><div id="outList" style="max-height:220px;overflow:auto;margin-top:6px"></div></div>
+   <div class="row"><button class="pri" type="submit">Enregistrer la sortie</button><span class="hint" id="outInfo"></span></div>
+  </form>
+
+  <form id="dFix" class="card" style="display:flex;flex-direction:column;gap:10px" hidden>
+   <p style="margin:0">Après un comptage : indiquez la quantité réelle. Les boîtes manquantes sont retirées en commençant par celles sans n° de série ; un surplus ajoute des boîtes sans n° de série.</p>
+   <div class="row"><label>Quantité réelle en stock<input type="number" id="fixQty" min="0" step="1" inputmode="numeric"></label><label>Motif<input id="fixMotif" autocomplete="off" value="Inventaire"></label></div>
+   <div class="row"><button class="pri" type="submit">Corriger le stock</button><span class="hint" id="fixInfo"></span></div>
+  </form>
+
+  <form id="dEdit" class="card" style="display:flex;flex-direction:column;gap:10px" hidden>
+   <label>Nom<input id="eNom" required autocomplete="off"></label>
+   <div class="row"><label>Fournisseur<input id="eFour" autocomplete="off"></label><label>Catégorie<input id="eCat" list="cats" autocomplete="off"></label></div>
+   <div class="row"><label>Code-barres de la boîte<input id="eEan" autocomplete="off" inputmode="numeric"></label><label>Seuil d’alerte<input type="number" id="eSeuil" min="0" step="1" inputmode="numeric"></label></div>
+   <div class="row"><button class="pri" type="submit">Enregistrer</button><span class="sp"></span><button class="danger" type="button" id="bDelProd">Supprimer le produit</button></div>
+   <p class="hint" id="editInfo"></p>
+  </form>
+
+  <div><h3 style="font-size:14px;margin-bottom:6px">Boîtes en stock</h3><div class="card" style="padding:0"><table><thead><tr><th>N° de série</th><th>BL</th><th>Entrée</th></tr></thead><tbody id="dUnits"></tbody></table></div></div>
+  <div><h3 style="font-size:14px;margin-bottom:6px">Derniers mouvements</h3><div class="card" style="padding:0"><table><tbody id="dMoves"></tbody></table></div></div>
+ </div>
+</div>
+<datalist id="cats"><option>Capteurs</option><option>Transmetteurs et E/S</option><option>Passerelles IoT</option><option>Mesure d'énergie</option><option>Antennes et accessoires</option><option>Régulation</option><option>Climatisation</option></datalist>
+
+<div class="modal" id="mNew" hidden><form class="card" id="newForm">
+ <h2 style="font-size:16px">Nouveau produit</h2>
+ <label>Nom<input id="nNom" required autocomplete="off"></label>
+ <div class="row"><label>Fournisseur<input id="nFour" autocomplete="off"></label><label>Catégorie<input id="nCat" list="cats" autocomplete="off"></label></div>
+ <div class="row"><label>Code-barres de la boîte (facultatif)<input id="nEan" autocomplete="off"></label><label>Seuil d’alerte<input type="number" id="nSeuil" min="0" value="0"></label></div>
+ <div class="row"><button class="pri" type="submit">Créer</button><button type="button" id="nCancel">Annuler</button></div><p class="hint" id="nInfo"></p>
+</form></div>
+
+<div class="modal" id="mBulkOut" hidden><form class="card" id="bulkOutForm">
+ <h2 style="font-size:16px" id="boTitle">Sortir les boîtes sélectionnées</h2>
+ <label>Destination (client, chantier, affaire)<input id="boDest" required autocomplete="off"></label>
+ <label>Motif<select id="boMotif"><option>Livraison client</option><option>Retour fournisseur</option><option>Prêt ou démo</option><option>Autre</option></select></label>
+ <div class="row"><button class="pri" type="submit">Enregistrer la sortie</button><button type="button" id="boCancel">Annuler</button></div>
+</form></div>
+
+<div class="modal" id="gate" hidden><form class="card" id="gateForm">
+ <div class="brand" style="padding:0"><span class="logo">E</span>Gestion du stock</div>
+ <h2 style="font-size:17px">Code d’accès</h2>
+ <p class="hint">Le code d’accès de l’équipe, le même que sur l’appli de scan. Il est demandé une seule fois sur cet ordinateur.</p>
+ <label>Code<input id="gateCode" type="password" autocomplete="current-password" required minlength="6"></label>
+ <button class="pri" type="submit">Continuer</button><p class="hint" id="gateMsg" role="status"></p>
+</form></div>
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtD=iso=>{if(!iso)return'';const d=new Date(iso);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const TYPE={reception:'Réception',sortie:'Sortie',ajustement:'Ajustement'};
+const ST={stock:['En stock','t-ok'],sorti:['Sorti','t-blue'],perdu:['Hors service ou manquant','t-err']};
+
+/* ---------- base Supabase (même base et même code que l'appli de scan) ---------- */
+const SB={url:'https://chrqslyrbmkaozvaiggo.supabase.co',key:'sb_publishable_laQQUMrZJL88s6IorM4EMg_McQIC0j3'};
+const CODEKEY='eupstock-code',OPKEY='eupstock-operateur-web';
+let code='';try{code=localStorage.getItem(CODEKEY)||''}catch(e){}
+let op='';try{op=localStorage.getItem(OPKEY)||''}catch(e){}
+async function sb(path,{method='GET',body,prefer,c=code}={}){
+ const h={apikey:SB.key,'x-stock-code':encodeURIComponent(c),'Content-Type':'application/json'};
+ if(prefer)h.Prefer=prefer;
+ const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});
+ if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(r.status+(t?' · '+t:''))}
+ if(r.status===204||method==='DELETE'||/return=minimal/.test(prefer||''))return null;
+ return r.json();
+}
+const rpc=(fn,args={},c)=>sb('rpc/'+fn,{method:'POST',body:args,c:c??code});
+async function fetchAll(t,order){const out=[];for(let off=0;;off+=1000){const rows=await sb(t+'?select=*&order='+order+'&limit=1000&offset='+off);out.push(...rows);if(rows.length<1000)break}return out}
+const inList=ids=>encodeURIComponent('in.('+ids.map(v=>'"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"').join(',')+')');
+const upsert=(t,rows,pk='id')=>sb(t+'?on_conflict='+pk,{method:'POST',body:rows,prefer:'resolution=merge-duplicates,return=minimal'});
+const patch=(t,ids,vals)=>sb(t+'?id='+inList(ids),{method:'PATCH',body:vals,prefer:'return=minimal'});
+const del=(t,ids)=>sb(t+'?id='+inList(ids),{method:'DELETE'});
+
+/* données en mémoire */
+let P={},U={},M=[],loaded=false,busy=0,lastLoad=0;
+async function load(){
+ const[pr,un,mv]=await Promise.all([fetchAll('produits','id'),fetchAll('unites','id'),fetchAll('mouvements','id')]);
+ P={};for(const p of pr)P[p.id]=p;U={};for(const u of un)U[u.id]=u;M=mv.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ loaded=true;lastLoad=Date.now();
+}
+async function refresh(quiet){
+ if(busy)return;
+ try{await load();setSync('ok');render()}catch(e){setSync('err',e.message);if(!quiet)toast('err','Base injoignable',e.message)}
+}
+function setSync(k,msg){const e=$('pillSync');e.className='pill '+(k==='ok'?'t-ok':k==='err'?'t-err':'t-warn');e.textContent=k==='ok'?'Synchronisé · '+new Date(lastLoad).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):k==='err'?'Hors ligne':'Envoi…';e.title=msg||''}
+/* toute écriture passe ici : envoi, puis relecture de la base */
+async function write(fn,okMsg){
+ busy++;setSync('busy');
+ try{await fn();busy--;await refresh(true);if(okMsg)toast('ok',okMsg);return true}
+ catch(e){busy--;setSync('err',e.message);toast('err','Enregistrement refusé',e.message);return false}
+}
+let toastT;function toast(k,t,sub){const e=$('toast');e.className='toast '+k;e.innerHTML=esc(t)+(sub?'<small>'+esc(sub)+'</small>':'');e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,k==='err'?7000:3500)}
+const move=m=>Object.assign({id:uid(),serials:[],ref:'',destination:'',motif:'',par:op||'Web',date:new Date().toISOString()},m);
+
+/* ---------- calculs ---------- */
+const pName=p=>p?((p.fournisseur?p.fournisseur+' ':'')+p.nom):'Produit supprimé';
+const nameOf=id=>pName(P[id]);
+const prodList=()=>Object.values(P).sort((a,b)=>(a.fournisseur+a.nom).localeCompare(b.fournisseur+b.nom));
+function counts(){
+ const c={};for(const id in P)c[id]={stock:0,sn:0,sortis:0,perdus:0};
+ for(const u of Object.values(U)){const x=c[u.produit_id];if(!x)continue;if(u.statut==='stock'){x.stock++;if(u.serial)x.sn++}else if(u.statut==='sorti')x.sortis++;else x.perdus++}
+ return c;
+}
+const isLow=(p,c)=>(p.seuil||0)>0&&c.stock<=p.seuil;
+
+/* ---------- navigation ---------- */
+const TITLES={dash:'Tableau de bord',stock:'Stock par produit',units:'Équipements',moves:'Mouvements',settings:'Paramètres'};
+let view='dash';
+function go(v){view=TITLES[v]?v:'dash';for(const k in TITLES)$('v-'+k).hidden=k!==view;document.querySelectorAll('aside [data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));$('crumb').textContent=TITLES[view];if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);render()}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+function moveRow(m,withSn){
+ const sn=(m.serials||[]);
+ return'<tr><td style="white-space:nowrap">'+esc(fmtD(m.date))+'</td><td><span class="tag '+(m.type==='reception'?'t-ok':m.type==='sortie'?'t-blue':'t-warn')+'">'+esc(TYPE[m.type]||m.type)+'</span>'+(m.motif?'<div class="hint">'+esc(m.motif)+'</div>':'')+'</td><td>'+esc(m.produit_nom||nameOf(m.produit_id))+'</td><td class="n"><b>'+(m.qte>0?'+':'')+esc(m.qte)+'</b></td>'+(withSn?'<td class="mono">'+esc(sn.slice(0,4).join(', '))+(sn.length>4?' +'+(sn.length-4):'')+'</td>':'')+'<td>'+esc([m.ref,m.destination].filter(Boolean).join(' · '))+'</td><td>'+esc(m.par||'')+'</td></tr>';
+}
+
+/* ---------- rendu ---------- */
+function render(){
+ if(!loaded)return;
+ const c=counts(),prods=prodList(),lowN=prods.filter(p=>isLow(p,c[p.id])).length;
+ $('sideLow').hidden=!lowN;$('sideLow').textContent=lowN;
+ fillSelects();
+ if(view==='dash')renderDash(c,prods,lowN);
+ if(view==='stock')renderStock(c,prods);
+ if(view==='units')renderUnits();
+ if(view==='moves')renderMoves();
+ if(!$('drawer').hidden)renderDrawer();
+}
+function fillSelects(){
+ const opts=prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
+ for(const[id,first]of[['uProd','Tous'],['mProd','Tous']]){const s=$(id),v=s.value;s.innerHTML='<option value="">'+first+'</option>'+opts;s.value=P[v]?v:''}
+ const sups=[...new Set(Object.values(P).map(p=>p.fournisseur).filter(Boolean))].sort(),s=$('sSup'),v=s.value;
+ s.innerHTML='<option value="">Tous</option>'+sups.map(x=>'<option>'+esc(x)+'</option>').join('');s.value=sups.includes(v)?v:'';
+}
+function renderDash(c,prods,lowN){
+ const tot=Object.values(c).reduce((s,x)=>s+x.stock,0),since=Date.now()-30*864e5;
+ const recent=M.filter(m=>new Date(m.date).getTime()>=since);
+ $('kStock').textContent=tot;$('kProds').textContent=prods.length;$('kLow').textContent=lowN;$('kLowBox').classList.toggle('alert',lowN>0);
+ $('kIn').textContent=recent.filter(m=>m.type==='reception').reduce((s,m)=>s+m.qte,0);
+ $('kOut').textContent=-recent.filter(m=>m.type==='sortie').reduce((s,m)=>s+m.qte,0);
+ const sup={};for(const p of prods){const k=p.fournisseur||'Sans fournisseur';sup[k]=(sup[k]||0)+c[p.id].stock}
+ const L=Object.entries(sup).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...L.map(x=>x[1]));
+ $('dashSup').innerHTML=L.map(([k,n])=>'<div class="bar"><span>'+esc(k)+'</span><span><i style="width:'+(n/mx*100)+'%"></i></span><b class="n" style="text-align:end">'+n+'</b></div>').join('')||'<p class="hint">Aucun produit.</p>';
+ const low=prods.filter(p=>isLow(p,c[p.id]));
+ $('dashLow').innerHTML=low.map(p=>'<tr class="click" data-p="'+esc(p.id)+'"><td>'+esc(pName(p))+'</td><td class="n"><b>'+c[p.id].stock+'</b></td><td class="n">'+p.seuil+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">Rien sous le seuil. Les seuils se règlent dans la fiche de chaque produit.</td></tr>';
+ $('dashMoves').innerHTML=M.slice(0,10).map(m=>moveRow(m,false)).join('')||'<tr><td colspan="6" class="hint">Aucun mouvement.</td></tr>';
+}
+let sortK='nom',sortDir=1;
+document.querySelectorAll('th.sort').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.sort;sortDir=sortK===k?-sortDir:(k==='stock'||k==='sortis'?-1:1);sortK=k;render()}));
+function stockRows(c,prods){
+ const q=$('sQ').value.trim().toLowerCase(),sup=$('sSup').value,sh=$('sShow').value;
+ return prods.filter(p=>(!q||[p.nom,p.fournisseur,p.categorie,p.ean].join(' ').toLowerCase().includes(q))&&(!sup||p.fournisseur===sup)&&(!sh||(sh==='stock'?c[p.id].stock>0:sh==='low'?isLow(p,c[p.id]):c[p.id].stock===0)))
+  .sort((a,b)=>{const va=sortK==='stock'||sortK==='sortis'?c[a.id][sortK]:String(a[sortK]||'').toLowerCase(),vb=sortK==='stock'||sortK==='sortis'?c[b.id][sortK]:String(b[sortK]||'').toLowerCase();return(va>vb?1:va<vb?-1:0)*sortDir});
+}
+function renderStock(c,prods){
+ const R=stockRows(c,prods);
+ $('stockBody').innerHTML=R.map(p=>{const x=c[p.id],low=isLow(p,x);return'<tr class="click" data-p="'+esc(p.id)+'"><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td class="mono">'+esc(p.ean||'')+'</td><td class="n"><b>'+x.stock+'</b></td><td class="n">'+x.sn+'</td><td class="n">'+x.sortis+'</td><td class="n">'+(p.seuil||'–')+'</td><td><span class="tag '+(low?(x.stock<p.seuil?'t-err':'t-warn'):x.stock?'t-ok':'t-mute')+'">'+(low?(x.stock<p.seuil?'Sous le seuil':'Au seuil'):x.stock?'OK':'Vide')+'</span></td></tr>'}).join('')||'<tr><td colspan="9" class="hint">Aucun produit.</td></tr>';
+}
+document.addEventListener('click',e=>{const r=e.target.closest('tr[data-p]');if(r)openDrawer(r.dataset.p)});
+['sQ','sSup','sShow'].forEach(i=>$(i).addEventListener('input',render));
+
+/* équipements */
+let uPage=0;const PER=100,sel=new Set();
+function unitRows(){
+ const q=$('uQ').value.trim().toLowerCase(),pid=$('uProd').value,st=$('uSt').value,sn=$('uSn').value;
+ return Object.values(U).filter(u=>(!pid||u.produit_id===pid)&&(!st||u.statut===st)&&(!sn||(sn==='1'?!!u.serial:!u.serial))&&(!q||[u.serial,nameOf(u.produit_id),u.ref,u.destination].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>String(b.entre_le||'').localeCompare(String(a.entre_le||'')));
+}
+function renderUnits(){
+ const R=unitRows(),pages=Math.max(1,Math.ceil(R.length/PER));uPage=Math.min(uPage,pages-1);
+ const V=R.slice(uPage*PER,uPage*PER+PER);
+ $('unitBody').innerHTML=V.map(u=>{const s=ST[u.statut]||[u.statut,'t-mute'];return'<tr class="'+(sel.has(u.id)?'sel':'')+'"><td><input type="checkbox" data-u="'+esc(u.id)+'" '+(sel.has(u.id)?'checked':'')+' aria-label="Sélectionner" style="height:16px;width:16px;box-shadow:none"></td><td class="mono">'+(u.serial?esc(u.serial):'<span class="hint">sans n° de série</span>')+'</td><td>'+esc(nameOf(u.produit_id))+'</td><td><span class="tag '+s[1]+'">'+esc(s[0])+'</span></td><td>'+esc(u.ref)+'</td><td>'+esc(u.destination)+'</td><td style="white-space:nowrap">'+esc(fmtD(u.entre_le))+'</td><td style="white-space:nowrap">'+esc(fmtD(u.sorti_le))+'</td></tr>'}).join('')||'<tr><td colspan="8" class="hint">Aucun équipement.</td></tr>';
+ $('uInfo').textContent=R.length+' équipement(s)'+(pages>1?' · page '+(uPage+1)+'/'+pages:'');
+ $('uPrev').disabled=uPage===0;$('uNext').disabled=uPage>=pages-1;
+ $('uAll').checked=V.length>0&&V.every(u=>sel.has(u.id));
+ for(const id of[...sel])if(!U[id])sel.delete(id);
+ $('bulk').hidden=!sel.size;$('bulkN').textContent=sel.size+' sélectionné(s)';
+}
+['uQ','uProd','uSt','uSn'].forEach(i=>$(i).addEventListener('input',()=>{uPage=0;render()}));
+$('uPrev').addEventListener('click',()=>{uPage--;render()});$('uNext').addEventListener('click',()=>{uPage++;render()});
+$('unitBody').addEventListener('change',e=>{const cb=e.target.closest('[data-u]');if(!cb)return;cb.checked?sel.add(cb.dataset.u):sel.delete(cb.dataset.u);renderUnits()});
+$('uAll').addEventListener('change',e=>{const V=unitRows().slice(uPage*PER,uPage*PER+PER);for(const u of V)e.target.checked?sel.add(u.id):sel.delete(u.id);renderUnits()});
+$('bBulkNone').addEventListener('click',()=>{sel.clear();renderUnits()});
+/* mouvements groupés par produit pour une liste d'équipements */
+function movesFor(units,type,qSign,extra){
+ const g={};for(const u of units){(g[u.produit_id]=g[u.produit_id]||[]).push(u)}
+ return Object.entries(g).map(([pid,L])=>move(Object.assign({type,produit_id:pid,produit_nom:nameOf(pid),serials:L.map(u=>u.serial).filter(Boolean),qte:qSign*L.length},extra)));
+}
+$('bBulkOut').addEventListener('click',()=>{const n=[...sel].filter(id=>U[id]?.statut==='stock').length;if(!n){toast('warn','Aucune boîte en stock dans la sélection');return}$('boTitle').textContent='Sortir '+n+' boîte(s)';$('mBulkOut').hidden=false;$('boDest').focus()});
+$('boCancel').addEventListener('click',()=>$('mBulkOut').hidden=true);
+$('bulkOutForm').addEventListener('submit',async e=>{
+ e.preventDefault();const dest=$('boDest').value.trim(),motif=$('boMotif').value;if(!dest)return;
+ const L=[...sel].map(id=>U[id]).filter(u=>u&&u.statut==='stock'),now=new Date().toISOString();
+ const ok=await write(async()=>{await patch('unites',L.map(u=>u.id),{statut:'sorti',destination:dest,sorti_le:now,maj:now});await upsert('mouvements',movesFor(L,'sortie',-1,{destination:dest,motif}))},L.length+' boîte(s) sortie(s) vers '+dest);
+ if(ok){sel.clear();$('mBulkOut').hidden=true;$('boDest').value=''}
+});
+async function bulkStatus(st,motif){
+ const L=[...sel].map(id=>U[id]).filter(u=>u&&u.statut!==st);if(!L.length){toast('warn','Rien à changer dans la sélection');return}
+ const now=new Date().toISOString();
+ const ok=await write(async()=>{await patch('unites',L.map(u=>u.id),st==='stock'?{statut:'stock',destination:'',sorti_le:null,maj:now}:{statut:st,maj:now});await upsert('mouvements',movesFor(L,'ajustement',st==='stock'?1:-1,{motif}))},L.length+' boîte(s) mise(s) à jour');
+ if(ok)sel.clear();
+}
+$('bBulkBack').addEventListener('click',()=>bulkStatus('stock','Remise en stock'));
+$('bBulkLost').addEventListener('click',()=>bulkStatus('perdu','Hors service ou manquant'));
+let delArm=0;
+$('bBulkDel').addEventListener('click',async()=>{
+ const L=[...sel].map(id=>U[id]).filter(Boolean);if(!L.length)return;
+ if(delArm!==L.length){delArm=L.length;$('bBulkDel').textContent='Confirmer : supprimer '+L.length;setTimeout(()=>{delArm=0;$('bBulkDel').textContent='Supprimer'},5000);return}
+ delArm=0;$('bBulkDel').textContent='Supprimer';
+ const inStock=L.filter(u=>u.statut==='stock');
+ const ok=await write(async()=>{await del('unites',L.map(u=>u.id));if(inStock.length)await upsert('mouvements',movesFor(inStock,'ajustement',-1,{motif:'Suppression depuis la gestion web'}))},L.length+' équipement(s) supprimé(s)');
+ if(ok)sel.clear();
+});
+
+/* mouvements */
+function moveRows(){
+ const q=$('mQ').value.trim().toLowerCase(),t=$('mType').value,pid=$('mProd').value,f=$('mFrom').value,to=$('mTo').value;
+ return M.filter(m=>{const d=new Date(m.date),day=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  return(!t||m.type===t)&&(!pid||m.produit_id===pid)&&(!f||day>=f)&&(!to||day<=to)&&(!q||[m.produit_nom,m.ref,m.destination,m.motif,m.par,(m.serials||[]).join(' ')].join(' ').toLowerCase().includes(q))});
+}
+function renderMoves(){
+ const R=moveRows();$('moveBody').innerHTML=R.slice(0,500).map(m=>moveRow(m,true)).join('')||'<tr><td colspan="7" class="hint">Aucun mouvement.</td></tr>';
+ const inN=R.filter(m=>m.qte>0).reduce((s,m)=>s+m.qte,0),outN=-R.filter(m=>m.qte<0).reduce((s,m)=>s+m.qte,0);
+ $('mInfo').textContent=R.length+' mouvement(s) · +'+inN+' / −'+outN+' boîtes'+(R.length>500?' · 500 premiers affichés, l’export CSV contient tout':'');
+}
+['mQ','mType','mProd','mFrom','mTo'].forEach(i=>$(i).addEventListener('input',render));
+
+/* exports */
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const csv=(head,rows)=>'\ufeff'+[head.join(';'),...rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+$('bCsvMoves').addEventListener('click',()=>download('mouvements-'+today()+'.csv',csv(['Date','Mouvement','Produit','Quantité','N° de série','Référence','Destination','Motif','Par'],moveRows().map(m=>[fmtD(m.date),TYPE[m.type]||m.type,m.produit_nom,m.qte,(m.serials||[]).join(' '),m.ref,m.destination,m.motif,m.par])),'text/csv;charset=utf-8'));
+$('bCsvStock').addEventListener('click',()=>{const c=counts();download('stock-'+today()+'.csv',csv(['Produit','Fournisseur','Catégorie','Code boîte','En stock','Dont avec n° de série','Sortis','Seuil'],stockRows(c,prodList()).map(p=>[p.nom,p.fournisseur,p.categorie,p.ean,c[p.id].stock,c[p.id].sn,c[p.id].sortis,p.seuil])),'text/csv;charset=utf-8')});
+$('bCsvUnits').addEventListener('click',()=>download('equipements-'+today()+'.csv',csv(['N° de série','Produit','Statut','BL','Destination','Entrée','Sortie'],Object.values(U).map(u=>[u.serial,nameOf(u.produit_id),(ST[u.statut]||[u.statut])[0],u.ref,u.destination,fmtD(u.entre_le),fmtD(u.sorti_le)])),'text/csv;charset=utf-8'));
+$('bJson').addEventListener('click',()=>{
+ const d={v:2,produits:{},items:{},mouvements:[],prefixes:{},profils:{},operateur:'',derniereSauvegarde:new Date().toISOString()};
+ for(const p of Object.values(P))d.produits[p.id]={nom:p.nom,fournisseur:p.fournisseur,categorie:p.categorie,seuil:p.seuil,ean:p.ean||''};
+ for(const u of Object.values(U))d.items[u.id]={serial:u.serial,devEui:u.dev_eui,produitId:u.produit_id,statut:u.statut,ref:u.ref,destination:u.destination,entreLe:u.entre_le,sortiLe:u.sorti_le};
+ for(const m of[...M].reverse())d.mouvements.push({id:m.id,type:m.type,produitId:m.produit_id,produitNom:m.produit_nom,serials:m.serials,qte:m.qte,ref:m.ref,destination:m.destination,motif:m.motif,par:m.par,date:m.date});
+ download('sauvegarde-stock-'+today()+'.json',JSON.stringify(d,null,1),'application/json');
+});
+
+/* ---------- fiche produit (panneau latéral) ---------- */
+let curP='',dTab='in';
+function openDrawer(pid){if(!P[pid])return;curP=pid;$('drawer').hidden=false;$('shade').hidden=false;setDTab(dTab);fillEdit();renderDrawer();$('fixQty').value=counts()[pid].stock}
+function closeDrawer(){$('drawer').hidden=true;$('shade').hidden=true;curP=''}
+$('dClose').addEventListener('click',closeDrawer);$('shade').addEventListener('click',closeDrawer);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('mNew').hidden)$('mNew').hidden=true;else if(!$('mBulkOut').hidden)$('mBulkOut').hidden=true;else if(!$('drawer').hidden)closeDrawer()}});
+function setDTab(t){dTab=t;document.querySelectorAll('[data-dt]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dt===t)));$('dIn').hidden=t!=='in';$('dOutF').hidden=t!=='out';$('dFix').hidden=t!=='fix';$('dEdit').hidden=t!=='edit'}
+document.querySelectorAll('[data-dt]').forEach(b=>b.addEventListener('click',()=>setDTab(b.dataset.dt)));
+function fillEdit(){const p=P[curP];$('eNom').value=p.nom;$('eFour').value=p.fournisseur;$('eCat').value=p.categorie;$('eEan').value=p.ean||'';$('eSeuil').value=p.seuil||0;$('editInfo').textContent=''}
+function renderDrawer(){
+ const p=P[curP];if(!p){closeDrawer();return}
+ const c=counts()[curP],L=Object.values(U).filter(u=>u.produit_id===curP&&u.statut==='stock').sort((a,b)=>String(b.entre_le||'').localeCompare(String(a.entre_le||'')));
+ $('dTitle').textContent=p.nom;$('dSub').textContent=[p.fournisseur,p.categorie,p.ean?'code '+p.ean:''].filter(Boolean).join(' · ');
+ $('dStock').textContent=c.stock;$('dOut').textContent=c.sortis;$('dSeuil').textContent=p.seuil||'–';
+ const anon=L.filter(u=>!u.serial).length,snL=L.filter(u=>u.serial);
+ $('dUnits').innerHTML=(anon?'<tr><td class="hint">'+anon+' boîte(s) sans n° de série</td><td></td><td></td></tr>':'')+snL.map(u=>'<tr><td class="mono">'+esc(u.serial)+'</td><td>'+esc(u.ref)+'</td><td style="white-space:nowrap">'+esc(fmtD(u.entre_le))+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">Aucune boîte en stock.</td></tr>';
+ $('dMoves').innerHTML=M.filter(m=>m.produit_id===curP).slice(0,12).map(m=>'<tr><td style="white-space:nowrap">'+esc(fmtD(m.date))+'</td><td>'+esc(TYPE[m.type]||m.type)+'</td><td class="n"><b>'+(m.qte>0?'+':'')+m.qte+'</b></td><td>'+esc([m.ref,m.destination].filter(Boolean).join(' · '))+'</td></tr>').join('')||'<tr><td class="hint">Aucun mouvement.</td></tr>';
+ // liste des boîtes avec n° de série pour la sortie (coches conservées)
+ const keep=new Set([...document.querySelectorAll('#outList input:checked')].map(i=>i.value));
+ $('outList').innerHTML=snL.map(u=>'<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400;color:var(--ink);padding:3px 0"><input type="checkbox" value="'+esc(u.id)+'" '+(keep.has(u.id)?'checked':'')+' style="height:16px;width:16px;box-shadow:none;flex:none"><span class="mono">'+esc(u.serial)+'</span></label>').join('')||'<p class="hint">Aucune.</p>';
+ $('outQty').max=anon;$('outInfo').textContent=anon+' boîte(s) sans n° de série disponible(s)';
+}
+const parseSn=t=>[...new Set(t.split(/[\n,;\t]+/).map(s=>s.trim()).filter(Boolean).map(s=>{
+ if(/^https?:\/\//i.test(s)){try{const u=new URL(s),seg=u.pathname.split('/').filter(Boolean),h=seg.find(x=>/^([0-9A-F]{12}|[0-9A-F]{16})$/i.test(x));if(h)return h.toUpperCase()}catch(e){}}
+ if(/^LW:/i.test(s)){const d=(s.toUpperCase().split(':')[3]||'').replace(/[^0-9A-F]/g,'');if(d.length===16)return d}
+ const hex=s.toUpperCase().replace(/[\s:-]/g,'');return /^[0-9A-F]{16}$/.test(hex)?hex:s;
+}))];
+$('dIn').addEventListener('submit',async e=>{
+ e.preventDefault();const n=Math.max(0,parseInt($('inQty').value,10)||0),sns=parseSn($('inSn').value),ref=$('inRef').value.trim();
+ if(!n&&!sns.length){$('inInfo').textContent='Indiquez une quantité ou des n° de série.';return}
+ const taken=sns.filter(s=>U[s]&&U[s].statut==='stock');if(taken.length){$('inInfo').textContent='Déjà en stock : '+taken.slice(0,5).join(', ');return}
+ const now=new Date().toISOString(),rows=[];
+ for(const s of sns)rows.push({id:s,serial:s,dev_eui:/^[0-9A-F]{16}$/.test(s)?s:'',produit_id:curP,statut:'stock',ref,destination:'',entre_le:now,sorti_le:null,maj:now});
+ for(let i=0;i<n;i++)rows.push({id:'u-'+uid()+i,serial:'',dev_eui:'',produit_id:curP,statut:'stock',ref,destination:'',entre_le:now,sorti_le:null,maj:now});
+ const ok=await write(async()=>{await upsert('unites',rows);await upsert('mouvements',[move({type:'reception',produit_id:curP,produit_nom:nameOf(curP),serials:sns,qte:rows.length,ref})])},rows.length+' boîte(s) ajoutée(s)');
+ if(ok){$('inQty').value=0;$('inSn').value='';$('inInfo').textContent=''}
+});
+$('dOutF').addEventListener('submit',async e=>{
+ e.preventDefault();const dest=$('outDest').value.trim(),motif=$('outMotif').value,n=Math.max(0,parseInt($('outQty').value,10)||0);
+ const picked=[...document.querySelectorAll('#outList input:checked')].map(i=>U[i.value]).filter(u=>u&&u.statut==='stock');
+ const anon=Object.values(U).filter(u=>u.produit_id===curP&&u.statut==='stock'&&!u.serial).sort((a,b)=>String(a.entre_le||'').localeCompare(String(b.entre_le||'')));
+ if(n>anon.length){$('outInfo').textContent='Seulement '+anon.length+' boîte(s) sans n° de série en stock.';return}
+ const L=[...picked,...anon.slice(0,n)];if(!L.length){$('outInfo').textContent='Choisissez des boîtes à sortir.';return}
+ if(!dest){$('outDest').focus();return}
+ const now=new Date().toISOString(),st=motif==='Casse / hors service'?'perdu':'sorti';
+ const ok=await write(async()=>{await patch('unites',L.map(u=>u.id),{statut:st,destination:dest,sorti_le:now,maj:now});await upsert('mouvements',movesFor(L,'sortie',-1,{destination:dest,motif}))},L.length+' boîte(s) sortie(s)');
+ if(ok){$('outQty').value=0;$('outDest').value='';$('outList').querySelectorAll('input').forEach(i=>i.checked=false)}
+});
+let fixArm=null;
+$('dFix').addEventListener('submit',async e=>{
+ e.preventDefault();const real=parseInt($('fixQty').value,10);if(isNaN(real)||real<0)return;
+ const L=Object.values(U).filter(u=>u.produit_id===curP&&u.statut==='stock'),d=real-L.length,motif=$('fixMotif').value.trim()||'Inventaire';
+ if(!d){$('fixInfo').textContent='Le stock est déjà à '+real+'.';return}
+ if(fixArm!==real){fixArm=real;$('fixInfo').textContent=(d<0?'Retirer '+(-d):'Ajouter '+d)+' boîte(s) ? Appuyez à nouveau pour confirmer.';return}
+ fixArm=null;const now=new Date().toISOString();
+ const ok=await write(async()=>{
+  if(d<0){const gone=L.sort((a,b)=>(a.serial?1:0)-(b.serial?1:0)).slice(0,-d);await patch('unites',gone.map(u=>u.id),{statut:'perdu',maj:now});await upsert('mouvements',[move({type:'ajustement',produit_id:curP,produit_nom:nameOf(curP),serials:gone.map(u=>u.serial).filter(Boolean),qte:d,ref:motif,motif:'Manquant au comptage'})])}
+  else{const rows=Array.from({length:d},(_,i)=>({id:'u-'+uid()+i,serial:'',dev_eui:'',produit_id:curP,statut:'stock',ref:motif,destination:'',entre_le:now,sorti_le:null,maj:now}));await upsert('unites',rows);await upsert('mouvements',[move({type:'ajustement',produit_id:curP,produit_nom:nameOf(curP),qte:d,ref:motif,motif:'Surplus au comptage'})])}
+ },'Stock corrigé à '+real);
+ if(ok)$('fixInfo').textContent='';
+});
+$('dEdit').addEventListener('submit',async e=>{
+ e.preventDefault();const ean=$('eEan').value.trim();
+ const dup=ean&&Object.values(P).find(p=>p.id!==curP&&p.ean&&p.ean.replace(/^0+/,'')===ean.replace(/^0+/,''));
+ if(dup){$('editInfo').textContent='Code déjà utilisé par '+pName(dup)+'.';return}
+ await write(()=>upsert('produits',[{id:curP,nom:$('eNom').value.trim(),fournisseur:$('eFour').value.trim().toUpperCase(),categorie:$('eCat').value.trim(),ean:ean||null,seuil:Math.max(0,parseInt($('eSeuil').value,10)||0),maj:new Date().toISOString()}]),'Fiche enregistrée');
+ fillEdit();
+});
+let delPArm=false;
+$('bDelProd').addEventListener('click',async()=>{
+ const n=Object.values(U).filter(u=>u.produit_id===curP).length;
+ if(!delPArm){delPArm=true;$('bDelProd').textContent='Confirmer'+(n?' (supprime aussi '+n+' équipement(s))':'');setTimeout(()=>{delPArm=false;$('bDelProd').textContent='Supprimer le produit'},5000);return}
+ delPArm=false;$('bDelProd').textContent='Supprimer le produit';
+ const name=nameOf(curP);const ok=await write(()=>del('produits',[curP]),name+' supprimé');if(ok)closeDrawer();
+});
+
+/* nouveau produit */
+$('bNewProd').addEventListener('click',()=>{$('newForm').reset();$('nInfo').textContent='';$('mNew').hidden=false;$('nNom').focus()});
+$('nCancel').addEventListener('click',()=>$('mNew').hidden=true);
+$('newForm').addEventListener('submit',async e=>{
+ e.preventDefault();const ean=$('nEan').value.trim();
+ const dup=ean&&Object.values(P).find(p=>p.ean&&p.ean.replace(/^0+/,'')===ean.replace(/^0+/,''));
+ if(dup){$('nInfo').textContent='Code déjà utilisé par '+pName(dup)+'.';return}
+ const id=uid();
+ const ok=await write(()=>upsert('produits',[{id,nom:$('nNom').value.trim(),fournisseur:$('nFour').value.trim().toUpperCase(),categorie:$('nCat').value.trim(),ean:ean||null,seuil:Math.max(0,parseInt($('nSeuil').value,10)||0)}]),'Produit créé');
+ if(ok){$('mNew').hidden=true;openDrawer(id)}
+});
+
+/* paramètres */
+function renderMe(){const n=op.trim();$('meName').textContent=n||'Opérateur non renseigné';$('meAv').textContent=n?n.slice(0,2).toUpperCase():'?';$('fOp').value=op}
+$('fOp').addEventListener('input',e=>{op=e.target.value;try{localStorage.setItem(OPKEY,op)}catch(x){}renderMe()});
+$('bForget').addEventListener('click',()=>{code='';try{localStorage.removeItem(CODEKEY)}catch(e){}loaded=false;openGate()});
+$('bRefresh').addEventListener('click',()=>refresh());
+
+/* code d'accès */
+function openGate(msg){$('gate').hidden=false;$('gateMsg').textContent=msg||'';$('gateCode').value='';$('gateCode').focus()}
+$('gateForm').addEventListener('submit',async e=>{
+ e.preventDefault();const c=$('gateCode').value.trim();$('gateMsg').textContent='Vérification…';
+ try{if(await rpc('code_ok',{},c)!==true){$('gateMsg').textContent='Code incorrect.';return}
+  code=c;try{localStorage.setItem(CODEKEY,c)}catch(x){}$('gate').hidden=true;start()}
+ catch(err){$('gateMsg').textContent='Base injoignable : '+err.message}
+});
+let pollT;
+async function start(){
+ if(!code){openGate();return}
+ try{if(await rpc('code_ok',{})!==true){code='';openGate('Le code d’accès n’est plus valable.');return}}catch(e){setSync('err',e.message)}
+ await refresh();
+ clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden&&!busy)refresh(true)},20000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded&&Date.now()-lastLoad>5000)refresh(true)});
+
+renderMe();
+go(location.hash.slice(1)||'dash');
+start();
+}
+</script>
+</body>
+</html>
