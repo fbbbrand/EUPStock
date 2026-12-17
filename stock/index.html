@@ -152,7 +152,7 @@ ul.list li .c{flex:1}
      <input type="file" id="fPhoto" accept="image/*" hidden>
     </div>
     <div id="qtyZone" class="row" hidden style="align-items:end">
-     <label>Quantité<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+     <label>Quantité sans n° de série<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
      <button class="pri" id="bQty" style="flex:0 0 auto">Ajouter la quantité</button>
     </div>
     <div class="fb" id="fb" role="status" aria-live="polite" hidden></div>
@@ -192,15 +192,15 @@ ul.list li .c{flex:1}
 
 <section id="tab-prod" hidden>
  <div class="lay" style="margin-top:0">
-  <div class="card" style="padding:0;overflow:hidden"><table class="stack"><thead><tr><th>Produit</th><th>Fournisseur</th><th>Catégorie</th><th>Suivi</th><th class="n">Seuil</th><th></th></tr></thead><tbody id="prodBody"></tbody></table></div>
+  <div class="card" style="padding:0;overflow:hidden"><table class="stack"><thead><tr><th>Produit</th><th>Fournisseur</th><th>Catégorie</th><th>Code boîte</th><th class="n">Seuil</th><th></th></tr></thead><tbody id="prodBody"></tbody></table></div>
   <form class="card" id="pForm" style="display:flex;flex-direction:column;gap:12px">
    <h2 style="font-size:16px" id="pTitle">Ajouter un produit</h2>
    <label>Nom<input id="pNom" required autocomplete="off" placeholder="ex. WAVE"></label>
    <div class="row"><label>Fournisseur<input id="pFour" autocomplete="off" placeholder="ex. NEXELEC"></label><label>Catégorie<input id="pCat" list="cats" autocomplete="off" placeholder="ex. Capteurs"></label></div>
    <datalist id="cats"><option>Capteurs</option><option>Transmetteurs et E/S</option><option>Passerelles IoT</option><option>Mesure d'énergie</option><option>Antennes et accessoires</option><option>Régulation</option></datalist>
    <label>Code-barres du modèle (facultatif)<input id="pEan" autocomplete="off" inputmode="numeric" placeholder="Code identique sur toutes les boîtes, ex. EAN"></label>
-   <p class="hint" style="margin-top:-6px">Scanner ce code choisit le produit (ou ajoute 1 unité s'il est suivi à la quantité).</p>
-   <div class="row"><label>Seuil d'alerte<input id="pSeuil" type="number" min="0" step="1" value="0" inputmode="numeric"></label><label>Suivi<select id="pSer"><option value="1">Par n° de série (scan)</option><option value="0">Par quantité</option></select></label></div>
+   <p class="hint" style="margin-top:-6px">Chaque scan de ce code ajoute 1 boîte de ce produit. Le n° de série au dos reste facultatif.</p>
+   <div class="row"><label>Seuil d'alerte<input id="pSeuil" type="number" min="0" step="1" value="0" inputmode="numeric"></label></div>
    <div class="row"><button class="pri" type="submit">Enregistrer</button><button type="button" id="pCancel">Annuler</button></div>
    <p class="hint" id="pMsg"></p>
   </form>
@@ -251,20 +251,27 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const fmtD=iso=>{if(!iso)return'';const d=new Date(iso);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
-/* ---------- stockage local ---------- */
-const KEY='europrod-stock-v1',UIKEY='europrod-stock-ui-v1';
-const SEED=[['nexelec-wave','WAVE','NEXELEC','Capteurs',10,true],['kerlink-ifemtocell','Wirnet iFemtoCell','KERLINK','Passerelles IoT',2,true],['tektelic-kona-micro','KONA MICRO','TEKTELIC','Passerelles IoT',1,true],['adeunis-temp','TEMP','ADEUNIS','Capteurs',5,true],['adeunis-comfort-serenity','COMFORT SERENITY','ADEUNIS','Capteurs',5,true],['adeunis-pulse','PULSE','ADEUNIS',"Mesure d'énergie",3,true],['adeunis-delta-p','DELTA P','ADEUNIS','Capteurs',2,true],['eco-adapt-pe3-lora','PE3-LoRa','ECO ADAPT',"Mesure d'énergie",3,true],['eco-adapt-ant-868hf-mag','ANT-868HF-MAG','ECO ADAPT','Antennes et accessoires',10,false]];
+/* ---------- stockage local ----------
+ Produit = un modèle (code-barres de la boîte facultatif).
+ Équipement = une unité en stock ; clé = son n° de série, ou « u-… » si elle n'en a pas.
+ Mouvement = historique (réception, sortie, ajustement). */
+const KEY='europrod-stock-v1',UIKEY='europrod-stock-ui-v2';
+const SEED=[['nexelec-wave','WAVE','NEXELEC','Capteurs',10],['kerlink-ifemtocell','Wirnet iFemtoCell','KERLINK','Passerelles IoT',2],['tektelic-kona-micro','KONA MICRO','TEKTELIC','Passerelles IoT',1],['adeunis-temp','TEMP','ADEUNIS','Capteurs',5],['adeunis-comfort-serenity','COMFORT SERENITY','ADEUNIS','Capteurs',5],['adeunis-pulse','PULSE','ADEUNIS',"Mesure d'énergie",3],['adeunis-delta-p','DELTA P','ADEUNIS','Capteurs',2],['eco-adapt-pe3-lora','PE3-LoRa','ECO ADAPT',"Mesure d'énergie",3],['eco-adapt-ant-868hf-mag','ANT-868HF-MAG','ECO ADAPT','Antennes et accessoires',10]];
 let D;
 function load(){
  try{D=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){D=null}
- if(!D||typeof D!=='object'){D={v:1,produits:{},items:{},mouvements:[],operateur:'',derniereSauvegarde:''};for(const[id,nom,f,c,s,ser]of SEED)D.produits[id]={nom,fournisseur:f,categorie:c,seuil:s,serialise:ser};persist()}
- D.produits=D.produits||{};D.items=D.items||{};D.mouvements=D.mouvements||[];
+ if(!D||typeof D!=='object'){D={v:2,produits:{},items:{},mouvements:[],prefixes:{},profils:{},operateur:'',derniereSauvegarde:''};for(const[id,nom,f,c,s]of SEED)D.produits[id]={nom,fournisseur:f,categorie:c,seuil:s,ean:''};persist()}
+ D.produits=D.produits||{};D.items=D.items||{};D.mouvements=D.mouvements||[];D.prefixes=D.prefixes||{};D.profils=D.profils||{};
+ if((D.v||1)<2){ // ancienne version : les quantités deviennent des unités sans n° de série
+  for(const pid in D.produits){const p=D.produits[pid];if(p.serialise===false){const n=D.mouvements.filter(m=>m.produitId===pid&&m.serialise===false).reduce((s,m)=>s+(Number(m.qte)||0),0);for(let i=0;i<n;i++)D.items['u-'+uid()+i]={serial:'',produitId:pid,statut:'stock',ref:'Reprise',destination:'',entreLe:new Date().toISOString(),maj:new Date().toISOString()}}delete p.serialise}
+  D.v=2;persist();
+ }
 }
 let storageOk=true;
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(D));storageOk=true}catch(e){storageOk=false;fb('err','Enregistrement impossible sur cet appareil<small>Mémoire du navigateur pleine ou bloquée (navigation privée ?).</small>')}}
 try{navigator.storage?.persist?.()}catch(e){}
 
-const S={tab:'scan',mode:'in',prod:'',ref:'',dest:'',motif:'Livraison client',pending:[],invCounted:''};
+const S={tab:'scan',mode:'in',prod:'',ref:'',dest:'',motif:'Livraison client',pending:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(UIKEY)||'{}'))}catch(e){}
 function saveUi(){S.ref=$('fRef').value;S.dest=$('fDest').value;S.motif=$('fMotif').value;try{localStorage.setItem(UIKEY,JSON.stringify(S))}catch(e){}}
 
@@ -281,25 +288,29 @@ function parse(raw){
 }
 const prodList=()=>Object.entries(D.produits).map(([id,p])=>Object.assign({id},p)).sort((a,b)=>(a.fournisseur+a.nom).localeCompare(b.fournisseur+b.nom));
 const prodById=id=>D.produits[id]?Object.assign({id},D.produits[id]):null;
-const pName=p=>p?((p.fournisseur?p.fournisseur+' ':'')+p.nom):'Produit inconnu';
-const curProd=()=>prodById(S.prod);
-/* apprentissage : début du DevEUI ou ProfileID du QR -> produit */
+const pName=p=>p?((p.fournisseur?p.fournisseur+' ':'')+p.nom):'Produit à préciser';
+const nameOf=pid=>pName(prodById(pid));
+const nz=v=>String(v).replace(/^0+/,'');
+const modelOf=c=>prodList().find(p=>p.ean&&nz(p.ean)===nz(c.serial));
+const TYPE={reception:'Réception',sortie:'Sortie',ajustement:'Ajustement'};
+
+/* apprentissage : début du DevEUI, ProfileID du QR ou début d'un n° texte -> produit */
 const PFX=10;
-/* n° de série texte : on retient le début sans les chiffres de fin (ex. SN-NX24-) */
-const txtKey=c=>{if(c.dev)return'';const sr=String(c.serial);if(/^\d{8,}$/.test(sr))return'num:'+sr.length+':'+sr.slice(0,-4);const k=String(c.serial).toUpperCase().replace(/\d+$/,'');return k.length>=3&&k.length<String(c.serial).length?'txt:'+k:''};
+const txtKey=c=>{if(c.dev)return'';const sr=String(c.serial);if(/^\d{8,}$/.test(sr))return'num:'+sr.length+':'+sr.slice(0,-4);const k=sr.toUpperCase().replace(/\d+$/,'');return k.length>=3&&k.length<sr.length?'txt:'+k:''};
 function guess(c){
- D.prefixes=D.prefixes||{};D.profils=D.profils||{};
  const a=c.profile&&D.profils[c.profile];if(a&&D.produits[a])return a;
- const b=c.dev&&D.prefixes[c.dev.slice(0,PFX)];if(b&&D.produits[b])return b;
- const k=txtKey(c);const t=k&&D.prefixes[k];if(t&&D.produits[t])return t;
+ const k=c.dev?c.dev.slice(0,PFX):txtKey(c);const b=k&&D.prefixes[k];if(b&&D.produits[b])return b;
  return '';
 }
 function learn(x,pid){
- D.prefixes=D.prefixes||{};D.profils=D.profils||{};
  if(x.profile)D.profils[x.profile]=pid;
- const k=x.dev?x.dev.slice(0,PFX):txtKey(x);if(k){const cur=D.prefixes[k];D.prefixes[k]=(cur===undefined||cur===pid)?pid:'';}
+ const k=x.dev?x.dev.slice(0,PFX):txtKey(x);if(k){const cur=D.prefixes[k];D.prefixes[k]=(cur===undefined||cur===pid)?pid:''}
 }
-const TYPE={reception:'Réception',sortie:'Sortie',ajustement:'Ajustement'};
+
+/* ---------- stock ---------- */
+const stockItems=pid=>Object.entries(D.items).filter(([,x])=>x.statut==='stock'&&(!pid||x.produitId===pid));
+const stockOf=pid=>stockItems(pid).length;
+const pendingIds=()=>new Set(S.pending.flatMap(x=>x.itemIds||(x.itemId?[x.itemId]:[])));
 
 /* ---------- retours ---------- */
 let fbT;
@@ -307,6 +318,7 @@ function fb(kind,html){const e=$('fb');e.hidden=!kind;e.className='fb '+kind;e.i
  const c=$('camRes');if(camOn&&kind){c.hidden=false;c.className='camres '+kind;c.innerHTML=html;fbT=setTimeout(()=>c.hidden=true,3500)}else c.hidden=true}
 function flash(ok){const f=$('flash');f.className='flash '+(ok?'ok':'err');setTimeout(()=>f.className='flash',120)}
 let actx;function beep(ok){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1046:220;g.gain.value=.1;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.08:.25))}catch(e){}try{navigator.vibrate?.(ok?40:[90,60,90])}catch(e){}flash(ok)}
+const say=(ok,title,sub)=>{fb(ok===true?'ok':ok===false?'err':'warn',(ok===true?'✓ ':ok===false?'✗ ':'')+esc(title)+(sub?'<small>'+esc(sub)+'</small>':''));beep(ok!==false&&ok!=='warn')};
 
 /* ---------- navigation ---------- */
 const TITLES={scan:'Scanner',stock:'Stock',histo:'Mouvements',prod:'Produits',save:'Sauvegarde'};
@@ -319,143 +331,167 @@ function setTab(t){
  if(t!=='scan')stopCam();
  renderAll();saveUi();window.scrollTo(0,0);
 }
-function setMode(m){S.mode=m;last.code='';S.pending=[];S.invCounted='';document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));fb('','');renderProdSelect();renderSession();renderPending();saveUi()}
+let invArm=0;
+function setMode(m){S.mode=m;last.code='';S.pending=[];invArm=0;document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));fb('','');renderProdSelect();renderSession();renderPending();saveUi()}
 
 /* ---------- session de scan ---------- */
 const MODES={
- in:{t:'Réception de matériel',h:"Scannez directement : le produit est reconnu s'il a déjà été reçu une fois. Sinon, choisissez-le à la validation, l'appli s'en souviendra.",v:'Valider la réception'},
- out:{t:'Sortie de matériel',h:"Indiquez la destination, puis scannez chaque équipement qui part. Seul le matériel en stock peut sortir.",v:'Valider la sortie'},
- inv:{t:'Inventaire',h:"Scannez tout ce qui est présent, puis comparez avec le stock. Choisissez un produit pour n'inventorier que celui-ci.",v:'Corriger le stock'},
- find:{t:'Retrouver un équipement',h:"Scannez un équipement pour voir son statut et son parcours.",v:''}
+ in:{t:'Réception de matériel',h:"Scannez le code-barres de chaque boîte (+1). Le n° de série au dos est facultatif : scannez-le juste après pour le rattacher à la boîte.",v:'Valider la réception'},
+ out:{t:'Sortie de matériel',h:"Indiquez la destination, puis scannez chaque boîte qui part : son n° de série, ou le code-barres de la boîte.",v:'Valider la sortie'},
+ inv:{t:'Inventaire',h:"Scannez chaque boîte présente (code de la boîte ou n° de série), puis comparez avec le stock.",v:'Corriger le stock'},
+ find:{t:'Retrouver',h:"Scannez un n° de série pour voir son parcours, ou un code de boîte pour voir le stock du modèle.",v:''}
 };
 function renderProdSelect(){
- const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Détection automatique',inv:'Tout le stock',out:'Aucun (scan)'}[S.mode]||'Aucun')+'</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+(p.serialise?'':' · par quantité')+'</option>').join('');
+ const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Détection automatique',inv:'Tout le stock',out:'Aucun'}[S.mode]||'Aucun')+'</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
  sel.value=D.produits[S.prod]?S.prod:'';S.prod=sel.value;
 }
 function renderSession(){
- const m=MODES[S.mode],p=curProd();
+ const m=MODES[S.mode];
  $('sessTitle').textContent=m.t;$('sessHint').textContent=m.h;
  $('lProd').hidden=S.mode==='find';
- $('lProdTxt').textContent=S.mode==='out'?'Produit (seulement pour le matériel suivi à la quantité)':S.mode==='in'?'Produit (facultatif : force le produit de tous les scans)':'Produit';
+ $('lProdTxt').textContent=S.mode==='in'?'Produit (facultatif : impose le modèle des scans)':S.mode==='inv'?'Périmètre':'Produit (pour sortir une quantité sans scanner)';
  $('lRef').hidden=S.mode!=='in';$('lDest').hidden=S.mode!=='out';$('lMotif').hidden=S.mode!=='out';
- const qty=!!(p&&!p.serialise&&S.mode!=='find');
- $('qtyZone').hidden=!qty||S.mode==='inv';
+ $('qtyZone').hidden=!(S.prod&&(S.mode==='in'||S.mode==='out'));
  $('pendBtns').hidden=S.mode==='find';$('pendN').hidden=S.mode==='find';
  $('pendTitle').textContent=S.mode==='find'?'Résultat':S.mode==='inv'?'Comptés':'À valider';
- $('bVal').textContent=m.v;$('findRes').hidden=S.mode!=='find';
+ $('findRes').hidden=S.mode!=='find';
 }
 function renderPending(){
- const L=S.pending;
+ const L=S.pending,isIn=S.mode==='in';
  $('pendN').textContent=L.reduce((s,x)=>s+(x.ok?(x.qty||1):0),0);
  $('pendEmpty').hidden=L.length>0||S.mode==='find';
- const isIn=S.mode==='in';
- $('pend').innerHTML=S.mode==='find'?'':L.map((x,i)=>{const sub=isIn&&!x.qty?(x.pid?pName(prodById(x.pid)):'Produit à préciser'):x.sub;const need=isIn&&x.ok&&!x.qty&&!x.pid;return'<li><span class="c"><span class="mono">'+esc(x.serial||'')+'</span>'+(sub?'<br><span class="hint">'+esc(sub)+'</span>':'')+(x.qty?'<b>'+esc(x.label)+'</b>':'')+'</span>'+(x.qty?'<span class="tag t-mute">× '+esc(x.qty)+'</span>':'')+'<span class="tag '+(need?'t-warn':x.ok?'t-ok':'t-err')+'">'+esc(need?'Produit ?':x.msg)+'</span><button class="x" data-rm="'+i+'" aria-label="Retirer">Retirer</button></li>'}).join('');
- const okN=L.filter(x=>x.ok).length,needN=isIn?L.filter(x=>x.ok&&!x.qty&&!x.pid).length:0;
- const bb=$('batchBox');bb.hidden=!needN;
- if(needN){const cur=$('fBatch').value;$('batchTxt').textContent=needN+' équipement(s) non reconnu(s) : quel produit ?';$('fBatch').innerHTML='<option value="">Choisir…</option><option value="__new">+ Nouveau produit…</option>'+prodList().filter(p=>p.serialise).map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');$('fBatch').value=D.produits[cur]||cur==='__new'?cur:''}
+ $('pend').innerHTML=S.mode==='find'?'':L.map((x,i)=>{
+  const need=isIn&&x.ok&&!x.pid;
+  const sub=x.qty?'× '+x.qty+' sans n° de série':x.serial?'SN '+x.serial:'sans n° de série';
+  return'<li><span class="c"><b>'+esc(x.pid?nameOf(x.pid):x.ok?'Produit à préciser':'—')+'</b><br><span class="hint mono">'+esc(sub)+'</span></span><span class="tag '+(need?'t-warn':x.ok?'t-ok':'t-err')+'">'+esc(need?'Produit ?':x.msg)+'</span><button class="x" data-rm="'+i+'" aria-label="Retirer">Retirer</button></li>'}).join('');
+ const okN=L.filter(x=>x.ok).length,needN=isIn?L.filter(x=>x.ok&&!x.pid).length:0;
+ $('batchBox').hidden=!needN;
+ if(needN){const cur=$('fBatch').value;$('batchTxt').textContent=needN+' boîte(s) non reconnue(s) : quel produit ?';$('fBatch').innerHTML='<option value="">Choisir…</option><option value="__new">+ Nouveau produit…</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');$('fBatch').value=D.produits[cur]||cur==='__new'?cur:''}
  $('newBox').hidden=!needN||$('fBatch').value!=='__new';
  if(S.mode!=='inv')invArm=0;
  $('bVal').disabled=S.mode==='inv'?(!S.prod&&!L.length):okN===0;$('bClear').disabled=!L.length;
- $('bVal').textContent=S.mode==='inv'&&invArm?'Confirmer : '+invArm+' manquant(s)':MODES[S.mode].v;
+ $('bVal').textContent=S.mode==='inv'&&invArm?'Confirmer les corrections':MODES[S.mode].v;
  if(S.mode==='inv')renderInv();else $('invRep').hidden=true;
 }
-const inStock=pid=>Object.entries(D.items).filter(([,x])=>x.produitId===pid&&x.statut==='stock');
-const qtyStock=pid=>D.mouvements.filter(m=>m.produitId===pid&&!m.serialise).reduce((s,m)=>s+(Number(m.qte)||0),0);
-const stockOf=p=>p.serialise?inStock(p.id).length:qtyStock(p.id);
-let invArm=0;
-const invExpected=p=>p?inStock(p.id).map(([id])=>id):Object.entries(D.items).filter(([,x])=>x.statut==='stock'&&D.produits[x.produitId]?.serialise!==false).map(([id])=>id);
-function renderInv(){
- const p=curProd(),r=$('invRep');r.hidden=false;
- if(p&&!p.serialise){r.innerHTML='<div class="row" style="align-items:end"><label>Quantité comptée<input id="invQty" type="number" min="0" step="1" inputmode="numeric" value="'+esc(S.invCounted)+'"></label><div class="kpi"><span class="hint">Stock enregistré</span><b>'+qtyStock(p.id)+'</b></div></div>';$('invQty').oninput=e=>{S.invCounted=e.target.value;saveUi()};return}
- const exp=invExpected(p),sc=new Set(S.pending.map(x=>x.id));
- const miss=exp.filter(id=>!sc.has(id)),extra=S.pending.filter(x=>!exp.includes(x.id)).length;
- r.innerHTML='<div class="kpis"><div class="kpi"><span class="hint">Attendus</span><b>'+exp.length+'</b></div><div class="kpi"><span class="hint">Comptés</span><b>'+(S.pending.length-extra)+'</b></div><div class="kpi'+(miss.length?' alert':'')+'"><span class="hint">Manquants</span><b>'+miss.length+'</b></div></div>'+(miss.length?'<p class="hint" style="margin-top:8px">Manquants : <span class="mono">'+miss.slice(0,30).map(id=>esc(D.items[id].serial)).join(', ')+(miss.length>30?'…':'')+'</span></p>':'')+(extra?'<p class="hint">'+extra+' code(s) hors stock : à réceptionner séparément.</p>':'');
+/* inventaire : compté vs attendu par produit */
+function invTable(){
+ const scope=S.prod?[S.prod]:[...new Set([...Object.keys(D.produits)])];
+ return scope.map(pid=>{const exp=stockOf(pid),cnt=S.pending.filter(x=>x.ok&&x.pid===pid).length;return{pid,exp,cnt,d:cnt-exp}}).filter(r=>r.exp||r.cnt);
 }
+function renderInv(){
+ const r=$('invRep'),T=invTable();r.hidden=false;
+ if(!T.length){r.innerHTML='<p class="hint">Aucun produit en stock dans ce périmètre.</p>';return}
+ r.innerHTML='<table><thead><tr><th>Produit</th><th class="n">Attendu</th><th class="n">Compté</th><th class="n">Écart</th></tr></thead><tbody>'+T.map(x=>'<tr><td>'+esc(nameOf(x.pid))+'</td><td class="n">'+x.exp+'</td><td class="n">'+x.cnt+'</td><td class="n"><span class="tag '+(x.d?x.d<0?'t-err':'t-warn':'t-ok')+'">'+(x.d>0?'+':'')+x.d+'</span></td></tr>').join('')+'</tbody></table>'+(S.prod?'':'<p class="hint" style="margin-top:6px">Périmètre « Tout le stock » : un produit non scanné compte 0.</p>');
+}
+
+/* dernière boîte scannée par son code de modèle, en attente d'un n° de série facultatif */
+const openBox=()=>{const x=S.pending[0];return x&&x.ok&&x.fromModel&&!x.serial&&!x.qty&&Date.now()-x.t<120000?x:null};
+const inPending=serial=>S.pending.some(x=>x.serial===serial);
 
 function handleCode(raw,fromCam){
  const c=parse(raw);if(!c)return;
- const nz=v=>String(v).replace(/^0+/,''),mod=prodList().find(p=>p.ean&&nz(p.ean)===nz(c.serial));
- if(mod&&S.mode!=='find'){
-  if(mod.serialise||S.mode==='inv'){S.prod=mod.id;renderProdSelect();renderSession();renderPending();saveUi();fb('ok','✓ Produit choisi : '+esc(pName(mod))+'<small>Scannez maintenant les n° de série.</small>');beep(true);return}
-  if(S.mode==='out'){const dispo=qtyStock(mod.id)-S.pending.filter(x=>x.pid===mod.id&&x.qty).reduce((s,x)=>s+x.qty,0);if(dispo<1){fb('err','Plus en stock<small>'+esc(pName(mod))+'</small>');beep(false);return}}
-  const ex=S.pending.find(x=>x.qty&&x.pid===mod.id);if(ex)ex.qty++;else S.pending.unshift({id:'q'+uid(),serial:'',label:pName(mod),qty:1,pid:mod.id,ok:true,msg:'OK'});
-  fb('ok','✓ +1 '+esc(pName(mod)));beep(true);renderPending();saveUi();return;
- }
  if(S.mode==='find')return find(c);
- const id=c.serial;
- if(S.pending.some(x=>x.id===id)){if(fromCam)return;fb('warn','Déjà dans la liste<small class="mono">'+esc(c.serial)+'</small>');beep(false);return}
- const it=D.items[id]||null;let ok=true,msg='OK',sub='',pid=it?.produitId;
- if(S.mode==='in'){
-  const p=curProd();
-  if(p&&!p.serialise){fb('err','Ce produit se suit à la quantité : utilisez le champ Quantité.');beep(false);return}
-  if(it&&it.statut==='stock'){ok=false;msg='Déjà en stock';sub=pName(prodById(it.produitId))}
-  else{
-   pid=p?p.id:(it&&D.produits[it.produitId]?it.produitId:guess(c));
-   if(it)msg='Retour en stock';
-   sub=pid?pName(prodById(pid)):'produit à préciser à la validation';
+ const m=modelOf(c),now=Date.now();
+ if(m){
+  if(S.mode==='inv'&&S.prod&&m.id!==S.prod){say(false,'Autre produit',pName(m));return}
+  if(S.mode==='out'){
+   const used=pendingIds(),free=stockItems(m.id).filter(([id])=>!used.has(id));
+   if(!free.length){say(false,'Plus en stock',pName(m));return}
+   const anon=free.filter(([,x])=>!x.serial).sort((a,b)=>String(a[1].entreLe).localeCompare(String(b[1].entreLe)));
+   if(!anon.length){say('warn','Scannez le n° de série au dos',pName(m)+' : les boîtes en stock ont un n° de série.');return}
+   S.pending.unshift({key:uid(),pid:m.id,itemId:anon[0][0],serial:'',fromModel:true,ok:true,msg:'OK',t:now});
+   say(true,'+1 '+pName(m),'N° de série au dos facultatif');renderPending();saveUi();return;
   }
- }else if(S.mode==='out'){
-  if(!it){ok=false;msg='Inconnu'}
-  else if(it.statut!=='stock'){ok=false;msg=it.statut==='sorti'?'Déjà sorti':'Hors stock';sub=it.destination||''}
-  else sub=pName(prodById(it.produitId));
- }else if(S.mode==='inv'){
-  const p=curProd();
-  if(p&&!p.serialise){fb('err','Ce produit se compte à la quantité.');beep(false);return}
-  if(!it||(p&&it.produitId!==p.id)||it.statut!=='stock'){ok=false;msg=!it?'Inconnu':p&&it.produitId!==p.id?'Autre produit':'Hors stock'}
-  else sub=pName(prodById(it.produitId));
-  invArm=0;
+  S.pending.unshift({key:uid(),pid:m.id,serial:'',fromModel:true,ok:true,msg:'OK',t:now});
+  say(true,'+1 '+pName(m),S.mode==='in'?'N° de série au dos facultatif':'');renderPending();saveUi();return;
  }
- S.pending.unshift({id,serial:c.serial,dev:c.dev,profile:c.profile||'',ok,msg,sub,pid});
- fb(ok?'ok':'err',(ok?'✓ ':'✗ ')+esc(msg)+'<small class="mono">'+esc(c.serial)+(sub?' · '+esc(sub):'')+'</small>');beep(ok);renderPending();saveUi();
+ // n° de série
+ if(inPending(c.serial)){if(fromCam)return;say('warn','Déjà dans la liste',c.serial);return}
+ const it=D.items[c.serial]||null,box=openBox();
+ if(S.mode==='in'){
+  if(it&&it.statut==='stock'){say(false,'Déjà en stock',c.serial+' · '+nameOf(it.produitId));return}
+  if(box&&(!it||it.produitId===box.pid)){Object.assign(box,{serial:c.serial,dev:c.dev,profile:c.profile||''});say(true,'N° de série ajouté',nameOf(box.pid)+' · '+c.serial);renderPending();saveUi();return}
+  const pid=S.prod||(it&&D.produits[it.produitId]?it.produitId:guess(c));
+  S.pending.unshift({key:uid(),pid,serial:c.serial,dev:c.dev,profile:c.profile||'',ok:true,msg:it?'Retour':'OK',t:now});
+  say(true,it?'Retour en stock':'Scanné',pid?nameOf(pid)+' · '+c.serial:c.serial+' · produit à préciser à la validation');renderPending();saveUi();return;
+ }
+ if(S.mode==='out'){
+  if(it&&it.statut==='stock'){S.pending.unshift({key:uid(),pid:it.produitId,itemId:c.serial,serial:c.serial,ok:true,msg:'OK',t:now});say(true,nameOf(it.produitId),c.serial);renderPending();saveUi();return}
+  if(it){say(false,it.statut==='sorti'?'Déjà sorti':'Hors stock',c.serial+(it.destination?' · '+it.destination:''));return}
+  if(box){box.serial=c.serial;box.attach=true;say(true,'N° de série noté',nameOf(box.pid)+' · '+c.serial);renderPending();saveUi();return}
+  say(false,'Inconnu',c.serial+' : scannez d’abord le code de la boîte');return;
+ }
+ if(S.mode==='inv'){
+  if(box&&(!it||it.produitId===box.pid)&&(!it||it.statut==='stock')){box.serial=c.serial;if(it)box.itemId=c.serial;say(true,'N° de série ajouté',nameOf(box.pid)+' · '+c.serial);renderPending();saveUi();return}
+  if(!it||it.statut!=='stock'){say(false,it?'Hors stock':'Inconnu',c.serial+' : à réceptionner');return}
+  if(S.prod&&it.produitId!==S.prod){say(false,'Autre produit',nameOf(it.produitId));return}
+  invArm=0;S.pending.unshift({key:uid(),pid:it.produitId,itemId:c.serial,serial:c.serial,ok:true,msg:'OK',t:now});
+  say(true,nameOf(it.produitId),c.serial);renderPending();saveUi();
+ }
 }
 function find(c){
- const it=D.items[c.serial],box=$('findRes');box.hidden=false;
- if(!it){box.innerHTML='<p class="mono"><b>'+esc(c.serial)+'</b></p><p class="hint">Aucun équipement connu avec ce code.</p>';fb('warn','Introuvable<small class="mono">'+esc(c.serial)+'</small>');beep(false);return}
+ const box=$('findRes');box.hidden=false;
+ const m=modelOf(c);
+ if(m){const L=stockItems(m.id),sn=L.filter(([,x])=>x.serial);
+  box.innerHTML='<h3 style="font-size:16px">'+esc(pName(m))+'</h3><p style="margin:6px 0"><b>'+L.length+'</b> en stock, dont '+sn.length+' avec n° de série</p><ul class="list">'+sn.slice(0,60).map(([,x])=>'<li><span class="c mono">'+esc(x.serial)+'</span><span class="hint">'+esc(fmtD(x.entreLe))+'</span></li>').join('')+'</ul>';
+  say(true,pName(m),L.length+' en stock');return}
+ const it=D.items[c.serial];
+ if(!it){box.innerHTML='<p class="mono"><b>'+esc(c.serial)+'</b></p><p class="hint">Aucun équipement ni code de boîte connu.</p>';say('warn','Introuvable',c.serial);return}
  const st={stock:['En stock','t-ok'],sorti:['Sorti','t-blue'],perdu:['Hors service ou manquant','t-err']}[it.statut]||[it.statut,'t-mute'];
  const hist=D.mouvements.filter(m=>(m.serials||[]).includes(c.serial)).sort((a,b)=>b.date.localeCompare(a.date));
- box.innerHTML='<h3 style="font-size:16px">'+esc(pName(prodById(it.produitId)))+'</h3><p class="mono" style="margin:4px 0 8px">'+esc(it.serial)+'</p><p style="margin:0 0 10px"><span class="tag '+st[1]+'">'+esc(st[0])+'</span> '+(it.destination?'<span class="hint">→ '+esc(it.destination)+'</span>':'')+'</p><ul class="list">'+hist.map(h=>'<li><span class="c">'+esc(fmtD(h.date))+' · <b>'+esc(TYPE[h.type]||h.type)+'</b>'+(h.ref?' · '+esc(h.ref):'')+(h.destination?' · '+esc(h.destination):'')+(h.par?'<br><span class="hint">par '+esc(h.par)+'</span>':'')+'</span></li>').join('')+'</ul>';
- fb('ok','✓ Trouvé<small>'+esc(pName(prodById(it.produitId)))+'</small>');beep(true);
+ box.innerHTML='<h3 style="font-size:16px">'+esc(nameOf(it.produitId))+'</h3><p class="mono" style="margin:4px 0 8px">'+esc(it.serial)+'</p><p style="margin:0 0 10px"><span class="tag '+st[1]+'">'+esc(st[0])+'</span> '+(it.destination?'<span class="hint">→ '+esc(it.destination)+'</span>':'')+'</p><ul class="list">'+hist.map(h=>'<li><span class="c">'+esc(fmtD(h.date))+' · <b>'+esc(TYPE[h.type]||h.type)+'</b>'+(h.ref?' · '+esc(h.ref):'')+(h.destination?' · '+esc(h.destination):'')+(h.par?'<br><span class="hint">par '+esc(h.par)+'</span>':'')+'</span></li>').join('')+'</ul>';
+ say(true,'Trouvé',nameOf(it.produitId));
 }
+
+/* ---------- validation ---------- */
 function addMove(m){D.mouvements.push(Object.assign({id:uid(),par:D.operateur||'',date:new Date().toISOString(),jour:today()},m))}
+function group(lines,fn){const g={};for(const x of lines){const k=fn(x);(g[k]=g[k]||{serials:[],n:0});g[k].n+=x.qty||1;if(x.serial)g[k].serials.push(x.serial)}return g}
 function validate(){
  const now=new Date().toISOString();saveUi();
  if(S.mode==='inv'){validateInv(now);return}
  const ok=S.pending.filter(x=>x.ok);if(!ok.length)return;
- if(S.mode==='out'&&!S.dest.trim()){fb('err','Indiquez la destination de la sortie.');beep(false);$('fDest').focus();return}
- const groups={};
- if(S.mode==='in'){let batch=$('fBatch').value;
-  if(ok.some(x=>!x.qty&&!x.pid&&!batch)){fb('err','Choisissez le produit des équipements non reconnus.');beep(false);$('fBatch').focus();return}
-  if(batch==='__new'){const nom=$('nNom').value.trim();if(!nom){fb('err','Donnez un nom au nouveau produit.');beep(false);$('nNom').focus();return}
-   const id=uid();D.produits[id]={nom,fournisseur:$('nFour').value.trim().toUpperCase(),categorie:'',seuil:0,serialise:true,ean:''};batch=id;$('nNom').value='';$('nFour').value='';
-   const o=document.createElement('option');o.value=id;$('fBatch').appendChild(o);$('fBatch').value=id}}
- for(const x of ok.filter(x=>!x.qty)){
-  if(S.mode==='in'){const pid=x.pid||$('fBatch').value;learn(x,pid);D.items[x.id]={serial:x.serial,devEui:x.dev||'',produitId:pid,statut:'stock',ref:S.ref,destination:'',entreLe:now,maj:now};(groups[pid]=groups[pid]||[]).push(x.serial)}
-  else{const it=D.items[x.id];if(!it||it.statut!=='stock')continue;it.statut=S.motif==='Casse / hors service'?'perdu':'sorti';it.destination=S.dest;it.sortiLe=now;it.maj=now;(groups[it.produitId]=groups[it.produitId]||[]).push(x.serial)}
+ if(S.mode==='in'){
+  let batch=$('fBatch').value;
+  if(ok.some(x=>!x.pid)&&!batch){say(false,'Choisissez le produit des boîtes non reconnues');$('fBatch').focus();return}
+  if(ok.some(x=>!x.pid)&&batch==='__new'){const nom=$('nNom').value.trim();if(!nom){say(false,'Donnez un nom au nouveau produit');$('nNom').focus();return}
+   const id=uid();D.produits[id]={nom,fournisseur:$('nFour').value.trim().toUpperCase(),categorie:'',seuil:0,ean:''};batch=id;$('nNom').value='';$('nFour').value='';$('fBatch').value=''}
+  for(const x of ok){x.pid=x.pid||batch;
+   for(let i=0;i<(x.qty||1);i++){const id=x.serial||('u-'+uid()+i);D.items[id]={serial:x.serial||'',devEui:x.dev||'',produitId:x.pid,statut:'stock',ref:S.ref,destination:'',entreLe:now,maj:now}}
+   if(x.serial)learn(x,x.pid)}
+  const g=group(ok,x=>x.pid);
+  for(const pid in g)addMove({type:'reception',produitId:pid,produitNom:nameOf(pid),serials:g[pid].serials,qte:g[pid].n,ref:S.ref,destination:'',motif:''});
+ }else{
+  if(!S.dest.trim()){say(false,'Indiquez la destination de la sortie');$('fDest').focus();return}
+  const st=S.motif==='Casse / hors service'?'perdu':'sorti';
+  for(const x of ok)for(const id0 of (x.itemIds||[x.itemId])){let id=id0;const it=D.items[id];if(!it||it.statut!=='stock')continue;
+   if(x.attach&&x.serial&&!it.serial){delete D.items[id];it.serial=x.serial;id=x.serial;D.items[id]=it}
+   Object.assign(it,{statut:st,destination:S.dest,sortiLe:now,maj:now})}
+  const g=group(ok,x=>x.pid);
+  for(const pid in g)addMove({type:'sortie',produitId:pid,produitNom:nameOf(pid),serials:g[pid].serials,qte:-g[pid].n,ref:'',destination:S.dest,motif:S.motif});
  }
- const sign=S.mode==='in'?1:-1,common={type:S.mode==='in'?'reception':'sortie',ref:S.mode==='in'?S.ref:'',destination:S.mode==='out'?S.dest:'',motif:S.mode==='out'?S.motif:''};
- for(const pid in groups)addMove(Object.assign({produitId:pid,produitNom:pName(prodById(pid)),serialise:true,serials:groups[pid],qte:sign*groups[pid].length},common));
- for(const x of ok.filter(x=>x.qty))addMove(Object.assign({produitId:x.pid,produitNom:pName(prodById(x.pid)),serialise:false,serials:[],qte:sign*x.qty},common));
  persist();if(!storageOk)return;
  const n=ok.reduce((s,x)=>s+(x.qty||1),0);
  S.pending=S.pending.filter(x=>!x.ok);
- fb('ok','✓ '+(S.mode==='in'?'Réception':'Sortie')+' enregistrée<small>'+n+' unité(s)</small>');beep(true);renderAll();saveUi();
+ say(true,(S.mode==='in'?'Réception':'Sortie')+' enregistrée',n+' boîte(s)');renderAll();saveUi();
 }
 function validateInv(now){
- const p=curProd();
- if(p&&!p.serialise){
-  const cur=qtyStock(p.id),cnt=parseInt(S.invCounted,10);
-  if(isNaN(cnt)){fb('err','Saisissez la quantité comptée.');return}
-  if(cnt===cur){fb('ok','✓ Stock juste : rien à corriger.');return}
-  addMove({type:'ajustement',produitId:p.id,produitNom:pName(p),serialise:false,serials:[],qte:cnt-cur,ref:'Inventaire',destination:'',motif:'Écart d’inventaire'});
-  persist();S.invCounted='';fb('ok','✓ Stock corrigé<small>'+(cnt-cur>0?'+':'')+(cnt-cur)+'</small>');renderAll();saveUi();return;
+ const T=invTable().filter(r=>r.d);
+ if(!T.length){invArm=0;say(true,'Inventaire juste','Aucun écart');S.pending=[];renderAll();saveUi();return}
+ if(!invArm){invArm=1;renderPending();say('warn','Vérifiez les écarts','Les manquants seront retirés du stock, les surplus ajoutés. Appuyez à nouveau pour confirmer.');return}
+ invArm=0;
+ const seen=new Set(S.pending.map(x=>x.itemId).filter(Boolean));
+ for(const r of T){
+  const serials=[];
+  if(r.d<0){ // manquants : d'abord les unités sans n° de série, puis les n° non scannés
+   const cand=stockItems(r.pid).filter(([id])=>!seen.has(id)).sort((a,b)=>(a[1].serial?1:0)-(b[1].serial?1:0));
+   for(const[id,x]of cand.slice(0,-r.d)){x.statut='perdu';x.maj=now;if(x.serial)serials.push(x.serial)}
+  }else{ // surplus : unités ajoutées, avec leur n° s'il a été scanné
+   const extra=S.pending.filter(x=>x.pid===r.pid&&!x.itemId).slice(0,r.d);
+   for(const x of extra){const id=x.serial&&!D.items[x.serial]?x.serial:'u-'+uid();D.items[id]={serial:id.startsWith('u-')?'':x.serial,produitId:r.pid,statut:'stock',ref:'Inventaire',destination:'',entreLe:now,maj:now};if(!id.startsWith('u-'))serials.push(x.serial)}
+  }
+  addMove({type:'ajustement',produitId:r.pid,produitNom:nameOf(r.pid),serials,qte:r.d,ref:'Inventaire',destination:'',motif:r.d<0?'Manquant à l’inventaire':'Surplus à l’inventaire'});
  }
- const sc=new Set(S.pending.map(x=>x.id)),miss=invExpected(p).filter(id=>!sc.has(id));
- if(!miss.length){invArm=0;fb('ok','✓ Inventaire juste : aucun manquant.');S.pending=[];renderAll();saveUi();return}
- if(invArm!==miss.length){invArm=miss.length;renderPending();fb('warn','Vérifiez la liste des manquants<small>Ils seront marqués manquants dans le stock. Cliquez à nouveau pour confirmer.</small>');return}
- invArm=0;const groups={};
- for(const id of miss){const x=D.items[id];x.statut='perdu';x.maj=now;(groups[x.produitId]=groups[x.produitId]||[]).push(x.serial)}
- for(const pid in groups)addMove({type:'ajustement',produitId:pid,produitNom:pName(prodById(pid)),serialise:true,serials:groups[pid],qte:-groups[pid].length,ref:'Inventaire',destination:'',motif:'Manquant à l’inventaire'});
- persist();S.pending=[];fb('ok','✓ '+miss.length+' équipement(s) marqué(s) manquant(s)');renderAll();saveUi();
+ persist();S.pending=[];say(true,'Stock corrigé',T.length+' produit(s)');renderAll();saveUi();
 }
 
 /* ---------- caméra en direct ---------- */
@@ -465,14 +501,14 @@ let votes={};
 function onDecoded(text,res){
  const now=Date.now();
  const fmt=String(res?.result?.format?.formatName||'');
- if(!/QR|DATA_MATRIX|AZTEC/.test(fmt)&&!(text===last.code&&now-last.seen<4000)){
+ if(!/QR|DATA_MATRIX|AZTEC/.test(fmt)&&!(text===last.code&&now-last.seen<1500)){
   for(const k in votes)if(now-votes[k].t>2000)delete votes[k];
   const v=votes[text]=votes[text]||{n:0,t:now};v.n++;v.t=now;
   if(v.n<2)return;
   votes={};
  }
  // même code toujours devant l'objectif : ignoré tant qu'il reste visible
- if(text===last.code&&now-last.seen<4000){last.seen=now;return}
+ if(text===last.code&&now-last.seen<1500){last.seen=now;return}
  if(now-last.t<700)return;
  last={code:text,t:now,seen:now};handleCode(text,true);
 }
@@ -520,20 +556,20 @@ $('bSnap').addEventListener('click',async()=>{
 });
 const rf=document.createElement('div');rf.id='readerFile';rf.hidden=true;document.body.appendChild(rf);
 
-/* ---------- stock ---------- */
+
+/* ---------- onglet Stock ---------- */
 function renderStock(){
  const q=$('sq').value.trim().toLowerCase();
  const all=prodList(),rows=all.filter(p=>!q||(p.nom+' '+p.fournisseur+' '+p.categorie).toLowerCase().includes(q));
- $('stockBody').innerHTML=rows.map(p=>{const n=stockOf(p),s=Number(p.seuil)||0,low=s>0&&n<=s;return'<tr class="click" data-p="'+esc(p.id)+'"><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td class="n"><b>'+n+'</b></td><td class="n">'+(s||'–')+'</td><td><span class="tag '+(low?(n<s?'t-err':'t-warn'):'t-ok')+'">'+(low?(n<s?'Sous le seuil':'Au seuil'):'OK')+'</span></td></tr>'}).join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
- const items=Object.values(D.items).filter(x=>x.statut==='stock').length,lowN=all.filter(p=>{const s=Number(p.seuil)||0;return s>0&&stockOf(p)<=s}).length;
+ $('stockBody').innerHTML=rows.map(p=>{const n=stockOf(p.id),s=Number(p.seuil)||0,low=s>0&&n<=s;return'<tr class="click" data-p="'+esc(p.id)+'"><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td class="n"><b>'+n+'</b></td><td class="n">'+(s||'–')+'</td><td><span class="tag '+(low?(n<s?'t-err':'t-warn'):'t-ok')+'">'+(low?(n<s?'Sous le seuil':'Au seuil'):'OK')+'</span></td></tr>'}).join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
+ const items=stockItems().length,lowN=all.filter(p=>{const s=Number(p.seuil)||0;return s>0&&stockOf(p.id)<=s}).length;
  $('kItems').textContent=items;$('kProds').textContent=all.length;$('kLow').textContent=lowN;$('kLowBox').classList.toggle('alert',lowN>0);
  $('sideLow').hidden=!lowN;$('sideLow').textContent=lowN;$('pillStock').textContent=items+' en stock';
 }
 function showSerials(pid){
  const p=prodById(pid),b=$('serialBox');if(!p)return;b.hidden=false;
- if(!p.serialise){b.innerHTML='<h3 style="font-size:15px">'+esc(pName(p))+'</h3><p class="hint">Suivi à la quantité : '+qtyStock(p.id)+' en stock.</p>';return}
- const L=inStock(pid).sort((a,b)=>String(b[1].entreLe).localeCompare(String(a[1].entreLe)));
- b.innerHTML='<h3 style="font-size:15px">'+esc(pName(p))+' · '+L.length+' en stock</h3><ul class="list" style="margin-top:8px">'+L.map(([,x])=>'<li><span class="c mono">'+esc(x.serial)+'</span><span class="hint">'+esc(x.ref||'')+' · '+esc(fmtD(x.entreLe))+'</span></li>').join('')+'</ul>';
+ const L=stockItems(pid),sn=L.filter(([,x])=>x.serial).sort((a,b)=>String(b[1].entreLe).localeCompare(String(a[1].entreLe)));
+ b.innerHTML='<h3 style="font-size:15px">'+esc(pName(p))+' · '+L.length+' en stock</h3><p class="hint" style="margin:4px 0 8px">'+sn.length+' avec n° de série, '+(L.length-sn.length)+' sans'+(p.ean?' · code boîte <span class="mono">'+esc(p.ean)+'</span>':'')+'</p><ul class="list">'+sn.map(([,x])=>'<li><span class="c mono">'+esc(x.serial)+'</span><span class="hint">'+esc(x.ref||'')+' · '+esc(fmtD(x.entreLe))+'</span></li>').join('')+'</ul>';
  b.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 
@@ -553,14 +589,16 @@ function exportCsv(){
 /* ---------- produits ---------- */
 let editId='';
 function renderProds(){
- $('prodBody').innerHTML=prodList().map(p=>'<tr><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td>'+(p.serialise?'N° de série':'Quantité')+'</td><td class="n">'+(Number(p.seuil)||'–')+'</td><td><button class="x" data-edit="'+esc(p.id)+'">Modifier</button></td></tr>').join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
+ $('prodBody').innerHTML=prodList().map(p=>'<tr><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td class="mono">'+esc(p.ean||'–')+'</td><td class="n">'+(Number(p.seuil)||'–')+'</td><td><button class="x" data-edit="'+esc(p.id)+'">Modifier</button></td></tr>').join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
 }
-function editProd(id){const p=D.produits[id];if(!p)return;editId=id;$('pTitle').textContent='Modifier le produit';$('pNom').value=p.nom;$('pFour').value=p.fournisseur;$('pCat').value=p.categorie;$('pSeuil').value=p.seuil||0;$('pSer').value=p.serialise?'1':'0';$('pEan').value=p.ean||'';$('pNom').focus()}
+function editProd(id){const p=D.produits[id];if(!p)return;editId=id;$('pTitle').textContent='Modifier le produit';$('pNom').value=p.nom;$('pFour').value=p.fournisseur;$('pCat').value=p.categorie;$('pSeuil').value=p.seuil||0;$('pEan').value=p.ean||'';$('pNom').focus()}
 function resetProd(){editId='';$('pForm').reset();$('pTitle').textContent='Ajouter un produit'}
 $('pForm').addEventListener('submit',e=>{
  e.preventDefault();
- const d={nom:$('pNom').value.trim(),fournisseur:$('pFour').value.trim().toUpperCase(),categorie:$('pCat').value.trim(),seuil:Math.max(0,parseInt($('pSeuil').value,10)||0),serialise:$('pSer').value==='1',ean:$('pEan').value.trim()};
+ const d={nom:$('pNom').value.trim(),fournisseur:$('pFour').value.trim().toUpperCase(),categorie:$('pCat').value.trim(),seuil:Math.max(0,parseInt($('pSeuil').value,10)||0),ean:$('pEan').value.trim()};
  if(!d.nom)return;
+ const dup=d.ean&&prodList().find(p=>p.id!==editId&&p.ean&&nz(p.ean)===nz(d.ean));
+ if(dup){$('pMsg').textContent='Ce code-barres est déjà utilisé par '+pName(dup)+'.';return}
  D.produits[editId||uid()]=d;persist();resetProd();$('pMsg').textContent='Produit enregistré.';renderAll();
 });
 
@@ -577,7 +615,7 @@ $('fRestore').addEventListener('change',async e=>{
  const f=e.target.files?.[0];e.target.value='';if(!f)return;const m=$('saveMsg');m.hidden=false;
  try{const d=JSON.parse(await f.text());if(!d||!d.produits||!d.items||!Array.isArray(d.mouvements))throw 0;
   restoreArm=d;m.className='fb warn';m.innerHTML='Remplacer le stock de cet appareil par cette sauvegarde ?<small>'+Object.keys(d.produits).length+' produits · '+Object.keys(d.items).length+' équipements · '+d.mouvements.length+' mouvements</small><div class="row" style="margin-top:8px"><button class="pri" id="bRestoreOk">Remplacer</button><button id="bRestoreNo">Annuler</button></div>';
-  $('bRestoreOk').onclick=()=>{D=restoreArm;restoreArm=null;persist();m.className='fb ok';m.textContent='Sauvegarde restaurée.';S.pending=[];renderAll()};
+  $('bRestoreOk').onclick=()=>{try{localStorage.setItem(KEY,JSON.stringify(restoreArm))}catch(e){}restoreArm=null;load();m.className='fb ok';m.textContent='Sauvegarde restaurée.';S.pending=[];renderAll()};
   $('bRestoreNo').onclick=()=>{restoreArm=null;m.hidden=true};
  }catch(err){m.className='fb err';m.textContent='Ce fichier n’est pas une sauvegarde valide.'}
 });
@@ -585,7 +623,7 @@ $('fRestore').addEventListener('change',async e=>{
 /* ---------- événements ---------- */
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setMode(b.dataset.mode)});
-$('fProd').addEventListener('change',e=>{S.prod=e.target.value;invArm=0;if(S.mode==='inv'){S.pending=[];S.invCounted=''}renderSession();renderPending();saveUi()});
+$('fProd').addEventListener('change',e=>{S.prod=e.target.value;invArm=0;renderSession();renderPending();saveUi()});
 ['fRef','fDest','fMotif'].forEach(i=>$(i).addEventListener('input',saveUi));
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';handleCode(v)}});
 $('bAdd').addEventListener('click',()=>{const v=$('code').value;$('code').value='';handleCode(v)});
@@ -593,13 +631,17 @@ $('bCam').onclick=startCam;$('bCamOff').addEventListener('click',stopCam);
 $('bPhoto').addEventListener('click',()=>$('fPhoto').click());
 $('fPhoto').addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';if(f)decodePhoto(f)});
 $('bQty').addEventListener('click',()=>{
- const p=curProd(),n=parseInt($('fQty').value,10);if(!p||!(n>0))return;
- if(S.mode==='out'){const dispo=qtyStock(p.id)-S.pending.filter(x=>x.pid===p.id&&x.qty).reduce((s,x)=>s+x.qty,0);if(n>dispo){fb('err','Pas assez en stock<small>'+dispo+' disponible(s)</small>');beep(false);return}}
- S.pending.unshift({id:'q'+uid(),serial:'',label:pName(p),qty:n,pid:p.id,ok:true,msg:'OK'});fb('ok','✓ '+n+' × '+esc(pName(p)));beep(true);renderPending();saveUi();
+ const pid=S.prod,n=parseInt($('fQty').value,10);if(!D.produits[pid]||!(n>0))return;
+ if(S.mode==='out'){
+  const used=pendingIds(),anon=stockItems(pid).filter(([id,x])=>!used.has(id)&&!x.serial).sort((a,b)=>String(a[1].entreLe).localeCompare(String(b[1].entreLe)));
+  if(anon.length<n){say(false,'Pas assez sans n° de série',anon.length+' disponible(s) ; scannez les n° de série des autres');return}
+  S.pending.unshift({key:uid(),pid,itemIds:anon.slice(0,n).map(a=>a[0]),qty:n,ok:true,msg:'OK',t:Date.now()});
+ }else S.pending.unshift({key:uid(),pid,qty:n,ok:true,msg:'OK',t:Date.now()});
+ say(true,n+' × '+nameOf(pid));renderPending();saveUi();
 });
 $('fBatch').addEventListener('change',()=>{$('newBox').hidden=$('fBatch').value!=='__new';if(!$('newBox').hidden)$('nNom').focus()});
-$('pend').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.pending.splice(+b.dataset.rm,1);renderPending();saveUi()}});
-$('bClear').addEventListener('click',()=>{S.pending=[];renderPending();saveUi()});
+$('pend').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.pending.splice(+b.dataset.rm,1);invArm=0;renderPending();saveUi()}});
+$('bClear').addEventListener('click',()=>{S.pending=[];invArm=0;renderPending();saveUi()});
 $('bVal').addEventListener('click',validate);
 $('sq').addEventListener('input',renderStock);
 $('stockBody').addEventListener('click',e=>{const r=e.target.closest('tr[data-p]');if(r)showSerials(r.dataset.p)});
@@ -612,6 +654,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 
 function renderAll(){renderProdSelect();renderSession();renderPending();renderStock();renderHisto();renderProds();renderSave()}
 load();
+if(!Array.isArray(S.pending)||S.pending.some(x=>!x.key))S.pending=[];
 $('fRef').value=S.ref||'';$('fDest').value=S.dest||'';$('fMotif').value=S.motif||'Livraison client';
 document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
 setTab(TITLES[S.tab]?S.tab:'scan');
