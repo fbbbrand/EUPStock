@@ -155,7 +155,7 @@ ul.list li .c{flex:1}
      <label style="flex:3 1 220px">Ou douchette / saisie<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code puis Entrée"></label>
      <button class="pri" id="bAdd" style="flex:0 0 auto">Ajouter</button>
      <button id="bPhoto" style="flex:0 0 auto">Photo</button>
-     <input type="file" id="fPhoto" accept="image/*" hidden>
+     <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
     </div>
     <div id="qtyZone" class="row" hidden style="align-items:end">
      <label>Quantité (boîtes sans code ni n° de série)<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
@@ -643,7 +643,13 @@ async function scanNow(){
   }
   if(!res){const ks=Object.keys(seen);if(ks.length===1)res={text:ks[0]}}
  }finally{scanning=false;$('bScan').disabled=false;$('bScan').textContent='Scanner';$('scanZone').classList.remove('on')}
- if(res)handleCode(res.text);else{fb('err',NOREAD);beep(false)}
+ // rien dans la vidéo : photo pleine résolution du capteur (Android), lue en profondeur
+ if(!res&&track&&'ImageCapture' in window){
+  $('bScan').disabled=true;$('bScan').textContent='Haute résolution…';fb('warn','Lecture en haute résolution…');
+  try{const blob=await new ImageCapture(track).takePhoto();const bmp=await createImageBitmap(blob);const r=await deepDecode(bmp,bmp.width,bmp.height);if(r)res=r}catch(e){}
+  $('bScan').disabled=false;$('bScan').textContent='Scanner';
+ }
+ if(res)handleCode(res.text);else{fb('err',NOREAD+(window.ImageCapture?'':'')+'<small>Astuce : le bouton « Photo » prend une vraie photo, plus nette pour les n° de série.</small>');beep(false)}
 }
 $('bScan').addEventListener('click',scanNow);
 $('reader').addEventListener('click',scanNow);
