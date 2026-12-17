@@ -226,6 +226,9 @@ ul.list li .c{flex:1}
    <label>Restaurer une sauvegarde<input type="file" id="fRestore" accept="application/json,.json" style="padding-top:8px"></label>
    <p class="hint">La restauration remplace tout le stock de cet appareil.</p>
    <div class="fb" id="saveMsg" hidden></div>
+   <h2 style="font-size:16px;margin-top:8px">Remise à zéro</h2>
+   <div class="row"><button id="bResetStock">Vider le stock (garder les produits)</button><button id="bResetAll">Tout effacer</button></div>
+   <p class="hint" id="resetMsg">Les boîtes et l’historique sont effacés de cet appareil. Pensez à télécharger une sauvegarde avant.</p>
   </div>
  </div>
 </section>
@@ -713,6 +716,21 @@ $('fRestore').addEventListener('change',async e=>{
   $('bRestoreNo').onclick=()=>{restoreArm=null;m.hidden=true};
  }catch(err){m.className='fb err';m.textContent='Ce fichier n’est pas une sauvegarde valide.'}
 });
+
+/* ---------- remise à zéro (2 appuis pour confirmer) ---------- */
+let resetArm='',resetT;
+function reset(kind){
+ if(resetArm!==kind){resetArm=kind;clearTimeout(resetT);resetT=setTimeout(()=>{resetArm='';$('bResetStock').textContent='Vider le stock (garder les produits)';$('bResetAll').textContent='Tout effacer';$('bResetStock').className='';$('bResetAll').className=''},6000);
+  const b=$(kind==='all'?'bResetAll':'bResetStock');b.textContent='Confirmer : '+(kind==='all'?'tout effacer':'vider le stock');b.className='pri';return}
+ resetArm='';clearTimeout(resetT);
+ D.items={};D.mouvements=[];
+ if(kind==='all'){D.produits={};D.prefixes={};D.profils={}}
+ persist();S.pending=[];saveUi();
+ $('bResetStock').textContent='Vider le stock (garder les produits)';$('bResetAll').textContent='Tout effacer';$('bResetStock').className='';$('bResetAll').className='';
+ $('resetMsg').textContent=kind==='all'?'Tout a été effacé.':'Stock vidé : les produits et leurs codes-barres sont conservés.';renderAll();
+}
+$('bResetStock').addEventListener('click',()=>reset('stock'));
+$('bResetAll').addEventListener('click',()=>reset('all'));
 
 /* ---------- événements ---------- */
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
