@@ -162,7 +162,10 @@ ul.list li .c{flex:1}
   <div class="card" style="display:flex;flex-direction:column;gap:12px">
    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:16px" id="pendTitle">À valider</h2><span class="big" id="pendN">0</span></div>
    <ul class="list" id="pend"></ul>
-   <label id="batchBox" hidden><span id="batchTxt"></span><select id="fBatch"></select></label>
+   <div id="batchBox" hidden style="display:flex;flex-direction:column;gap:8px">
+    <label><span id="batchTxt"></span><select id="fBatch"></select></label>
+    <div id="newBox" class="row" hidden><label>Nom du modèle<input id="nNom" autocomplete="off" placeholder="ex. TEMP 4"></label><label>Fournisseur<input id="nFour" autocomplete="off" placeholder="ex. ADEUNIS"></label></div>
+   </div>
    <p class="hint" id="pendEmpty">Rien de scanné pour l'instant.</p>
    <div id="invRep" hidden></div>
    <div class="row" id="pendBtns"><button class="pri" id="bVal" disabled>Valider</button><button id="bClear" disabled>Vider la liste</button></div>
@@ -195,6 +198,8 @@ ul.list li .c{flex:1}
    <label>Nom<input id="pNom" required autocomplete="off" placeholder="ex. WAVE"></label>
    <div class="row"><label>Fournisseur<input id="pFour" autocomplete="off" placeholder="ex. NEXELEC"></label><label>Catégorie<input id="pCat" list="cats" autocomplete="off" placeholder="ex. Capteurs"></label></div>
    <datalist id="cats"><option>Capteurs</option><option>Transmetteurs et E/S</option><option>Passerelles IoT</option><option>Mesure d'énergie</option><option>Antennes et accessoires</option><option>Régulation</option></datalist>
+   <label>Code-barres du modèle (facultatif)<input id="pEan" autocomplete="off" inputmode="numeric" placeholder="Code identique sur toutes les boîtes, ex. EAN"></label>
+   <p class="hint" style="margin-top:-6px">Scanner ce code choisit le produit (ou ajoute 1 unité s'il est suivi à la quantité).</p>
    <div class="row"><label>Seuil d'alerte<input id="pSeuil" type="number" min="0" step="1" value="0" inputmode="numeric"></label><label>Suivi<select id="pSer"><option value="1">Par n° de série (scan)</option><option value="0">Par quantité</option></select></label></div>
    <div class="row"><button class="pri" type="submit">Enregistrer</button><button type="button" id="pCancel">Annuler</button></div>
    <p class="hint" id="pMsg"></p>
@@ -281,7 +286,7 @@ const curProd=()=>prodById(S.prod);
 /* apprentissage : début du DevEUI ou ProfileID du QR -> produit */
 const PFX=10;
 /* n° de série texte : on retient le début sans les chiffres de fin (ex. SN-NX24-) */
-const txtKey=c=>{if(c.dev)return'';const k=String(c.serial).toUpperCase().replace(/\d+$/,'');return k.length>=3&&k.length<String(c.serial).length?'txt:'+k:''};
+const txtKey=c=>{if(c.dev)return'';const sr=String(c.serial);if(/^\d{8,}$/.test(sr))return'num:'+sr.length+':'+sr.slice(0,-4);const k=String(c.serial).toUpperCase().replace(/\d+$/,'');return k.length>=3&&k.length<String(c.serial).length?'txt:'+k:''};
 function guess(c){
  D.prefixes=D.prefixes||{};D.profils=D.profils||{};
  const a=c.profile&&D.profils[c.profile];if(a&&D.produits[a])return a;
@@ -347,7 +352,8 @@ function renderPending(){
  $('pend').innerHTML=S.mode==='find'?'':L.map((x,i)=>{const sub=isIn&&!x.qty?(x.pid?pName(prodById(x.pid)):'Produit à préciser'):x.sub;const need=isIn&&x.ok&&!x.qty&&!x.pid;return'<li><span class="c"><span class="mono">'+esc(x.serial||'')+'</span>'+(sub?'<br><span class="hint">'+esc(sub)+'</span>':'')+(x.qty?'<b>'+esc(x.label)+'</b>':'')+'</span>'+(x.qty?'<span class="tag t-mute">× '+esc(x.qty)+'</span>':'')+'<span class="tag '+(need?'t-warn':x.ok?'t-ok':'t-err')+'">'+esc(need?'Produit ?':x.msg)+'</span><button class="x" data-rm="'+i+'" aria-label="Retirer">Retirer</button></li>'}).join('');
  const okN=L.filter(x=>x.ok).length,needN=isIn?L.filter(x=>x.ok&&!x.qty&&!x.pid).length:0;
  const bb=$('batchBox');bb.hidden=!needN;
- if(needN){const cur=$('fBatch').value;$('batchTxt').textContent=needN+' équipement(s) non reconnu(s) : quel produit ?';$('fBatch').innerHTML='<option value="">Choisir…</option>'+prodList().filter(p=>p.serialise).map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');$('fBatch').value=D.produits[cur]?cur:''}
+ if(needN){const cur=$('fBatch').value;$('batchTxt').textContent=needN+' équipement(s) non reconnu(s) : quel produit ?';$('fBatch').innerHTML='<option value="">Choisir…</option><option value="__new">+ Nouveau produit…</option>'+prodList().filter(p=>p.serialise).map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');$('fBatch').value=D.produits[cur]||cur==='__new'?cur:''}
+ $('newBox').hidden=!needN||$('fBatch').value!=='__new';
  if(S.mode!=='inv')invArm=0;
  $('bVal').disabled=S.mode==='inv'?(!S.prod&&!L.length):okN===0;$('bClear').disabled=!L.length;
  $('bVal').textContent=S.mode==='inv'&&invArm?'Confirmer : '+invArm+' manquant(s)':MODES[S.mode].v;
@@ -368,6 +374,13 @@ function renderInv(){
 
 function handleCode(raw,fromCam){
  const c=parse(raw);if(!c)return;
+ const nz=v=>String(v).replace(/^0+/,''),mod=prodList().find(p=>p.ean&&nz(p.ean)===nz(c.serial));
+ if(mod&&S.mode!=='find'){
+  if(mod.serialise||S.mode==='inv'){S.prod=mod.id;renderProdSelect();renderSession();renderPending();saveUi();fb('ok','✓ Produit choisi : '+esc(pName(mod))+'<small>Scannez maintenant les n° de série.</small>');beep(true);return}
+  if(S.mode==='out'){const dispo=qtyStock(mod.id)-S.pending.filter(x=>x.pid===mod.id&&x.qty).reduce((s,x)=>s+x.qty,0);if(dispo<1){fb('err','Plus en stock<small>'+esc(pName(mod))+'</small>');beep(false);return}}
+  const ex=S.pending.find(x=>x.qty&&x.pid===mod.id);if(ex)ex.qty++;else S.pending.unshift({id:'q'+uid(),serial:'',label:pName(mod),qty:1,pid:mod.id,ok:true,msg:'OK'});
+  fb('ok','✓ +1 '+esc(pName(mod)));beep(true);renderPending();saveUi();return;
+ }
  if(S.mode==='find')return find(c);
  const id=c.serial;
  if(S.pending.some(x=>x.id===id)){if(fromCam)return;fb('warn','Déjà dans la liste<small class="mono">'+esc(c.serial)+'</small>');beep(false);return}
@@ -410,7 +423,11 @@ function validate(){
  const ok=S.pending.filter(x=>x.ok);if(!ok.length)return;
  if(S.mode==='out'&&!S.dest.trim()){fb('err','Indiquez la destination de la sortie.');beep(false);$('fDest').focus();return}
  const groups={};
- if(S.mode==='in'){const batch=$('fBatch').value;if(ok.some(x=>!x.qty&&!x.pid&&!batch)){fb('err','Choisissez le produit des équipements non reconnus.');beep(false);$('fBatch').focus();return}}
+ if(S.mode==='in'){let batch=$('fBatch').value;
+  if(ok.some(x=>!x.qty&&!x.pid&&!batch)){fb('err','Choisissez le produit des équipements non reconnus.');beep(false);$('fBatch').focus();return}
+  if(batch==='__new'){const nom=$('nNom').value.trim();if(!nom){fb('err','Donnez un nom au nouveau produit.');beep(false);$('nNom').focus();return}
+   const id=uid();D.produits[id]={nom,fournisseur:$('nFour').value.trim().toUpperCase(),categorie:'',seuil:0,serialise:true,ean:''};batch=id;$('nNom').value='';$('nFour').value='';
+   const o=document.createElement('option');o.value=id;$('fBatch').appendChild(o);$('fBatch').value=id}}
  for(const x of ok.filter(x=>!x.qty)){
   if(S.mode==='in'){const pid=x.pid||$('fBatch').value;learn(x,pid);D.items[x.id]={serial:x.serial,devEui:x.dev||'',produitId:pid,statut:'stock',ref:S.ref,destination:'',entreLe:now,maj:now};(groups[pid]=groups[pid]||[]).push(x.serial)}
   else{const it=D.items[x.id];if(!it||it.statut!=='stock')continue;it.statut=S.motif==='Casse / hors service'?'perdu':'sorti';it.destination=S.dest;it.sortiLe=now;it.maj=now;(groups[it.produitId]=groups[it.produitId]||[]).push(x.serial)}
@@ -529,11 +546,11 @@ let editId='';
 function renderProds(){
  $('prodBody').innerHTML=prodList().map(p=>'<tr><td><b>'+esc(p.nom)+'</b></td><td>'+esc(p.fournisseur)+'</td><td>'+esc(p.categorie)+'</td><td>'+(p.serialise?'N° de série':'Quantité')+'</td><td class="n">'+(Number(p.seuil)||'–')+'</td><td><button class="x" data-edit="'+esc(p.id)+'">Modifier</button></td></tr>').join('')||'<tr><td colspan="6" class="hint">Aucun produit.</td></tr>';
 }
-function editProd(id){const p=D.produits[id];if(!p)return;editId=id;$('pTitle').textContent='Modifier le produit';$('pNom').value=p.nom;$('pFour').value=p.fournisseur;$('pCat').value=p.categorie;$('pSeuil').value=p.seuil||0;$('pSer').value=p.serialise?'1':'0';$('pNom').focus()}
+function editProd(id){const p=D.produits[id];if(!p)return;editId=id;$('pTitle').textContent='Modifier le produit';$('pNom').value=p.nom;$('pFour').value=p.fournisseur;$('pCat').value=p.categorie;$('pSeuil').value=p.seuil||0;$('pSer').value=p.serialise?'1':'0';$('pEan').value=p.ean||'';$('pNom').focus()}
 function resetProd(){editId='';$('pForm').reset();$('pTitle').textContent='Ajouter un produit'}
 $('pForm').addEventListener('submit',e=>{
  e.preventDefault();
- const d={nom:$('pNom').value.trim(),fournisseur:$('pFour').value.trim().toUpperCase(),categorie:$('pCat').value.trim(),seuil:Math.max(0,parseInt($('pSeuil').value,10)||0),serialise:$('pSer').value==='1'};
+ const d={nom:$('pNom').value.trim(),fournisseur:$('pFour').value.trim().toUpperCase(),categorie:$('pCat').value.trim(),seuil:Math.max(0,parseInt($('pSeuil').value,10)||0),serialise:$('pSer').value==='1',ean:$('pEan').value.trim()};
  if(!d.nom)return;
  D.produits[editId||uid()]=d;persist();resetProd();$('pMsg').textContent='Produit enregistré.';renderAll();
 });
@@ -571,6 +588,7 @@ $('bQty').addEventListener('click',()=>{
  if(S.mode==='out'){const dispo=qtyStock(p.id)-S.pending.filter(x=>x.pid===p.id&&x.qty).reduce((s,x)=>s+x.qty,0);if(n>dispo){fb('err','Pas assez en stock<small>'+dispo+' disponible(s)</small>');beep(false);return}}
  S.pending.unshift({id:'q'+uid(),serial:'',label:pName(p),qty:n,pid:p.id,ok:true,msg:'OK'});fb('ok','✓ '+n+' × '+esc(pName(p)));beep(true);renderPending();saveUi();
 });
+$('fBatch').addEventListener('change',()=>{$('newBox').hidden=$('fBatch').value!=='__new';if(!$('newBox').hidden)$('nNom').focus()});
 $('pend').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.pending.splice(+b.dataset.rm,1);renderPending();saveUi()}});
 $('bClear').addEventListener('click',()=>{S.pending=[];renderPending();saveUi()});
 $('bVal').addEventListener('click',validate);
