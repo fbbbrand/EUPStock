@@ -460,8 +460,17 @@ function validateInv(now){
 
 /* ---------- caméra en direct ---------- */
 let cam=null,camOn=false,last={code:'',t:0,seen:0};
-function onDecoded(text){
+/* codes-barres 1D : accepté seulement après 2 lectures identiques en moins de 2 s (évite les fausses lectures) */
+let votes={};
+function onDecoded(text,res){
  const now=Date.now();
+ const fmt=String(res?.result?.format?.formatName||'');
+ if(!/QR|DATA_MATRIX|AZTEC/.test(fmt)&&!(text===last.code&&now-last.seen<4000)){
+  for(const k in votes)if(now-votes[k].t>2000)delete votes[k];
+  const v=votes[text]=votes[text]||{n:0,t:now};v.n++;v.t=now;
+  if(v.n<2)return;
+  votes={};
+ }
  // même code toujours devant l'objectif : ignoré tant qu'il reste visible
  if(text===last.code&&now-last.seen<4000){last.seen=now;return}
  if(now-last.t<700)return;
