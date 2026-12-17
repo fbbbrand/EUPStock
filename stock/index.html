@@ -278,6 +278,12 @@ function load(){
   if(other||(p.ean&&nz(p.ean)!==nz(x.serial)))continue;
   p.ean=p.ean||x.serial;delete D.items[id];x.serial='';D.items['u-'+uid()]=x;fix=true;
  }
+ // n° de série enregistrés sous forme d'adresse web : on ne garde que le n°
+ for(const[id,x]of Object.entries(D.items)){
+  if(!/^https?:\/\//i.test(x.serial||''))continue;const r=serialFromUrl(x.serial);if(!r||D.items[r.serial])continue;
+  delete D.items[id];x.serial=r.serial;D.items[r.serial]=x;fix=true;
+ }
+ for(const m of D.mouvements)if(m.serials?.some(v=>/^https?:\/\//i.test(v))){m.serials=m.serials.map(v=>/^https?:\/\//i.test(v)?(serialFromUrl(v)?.serial||v):v);fix=true}
  if(fix)persist();
 }
 let storageOk=true;
@@ -289,8 +295,21 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(UIKEY)||'{}'))}catch(e){}
 function saveUi(){S.ref=$('fRef').value;S.dest=$('fDest').value;S.motif=$('fMotif').value;try{localStorage.setItem(UIKEY,JSON.stringify(S))}catch(e){}}
 
 /* ---------- codes ---------- */
+/* QR contenant une adresse web (ex. CoolAutomation : …/register/<SN>/<code>) : on ne garde que le n° de série,
+ jamais le code d'enregistrement qui suit */
+function serialFromUrl(t){
+ let u;try{u=new URL(t)}catch(e){return null}
+ for(const k of['sn','serial','serialnumber','deveui','s'])for(const[q,v]of u.searchParams)if(q.toLowerCase()===k&&v.trim().length>=6){const x=v.trim().toUpperCase();return{serial:x,dev:/^[0-9A-F]{16}$/.test(x)?x:''}}
+ const seg=u.pathname.split('/').filter(Boolean);
+ const hex=seg.find(x=>/^([0-9A-F]{12}|[0-9A-F]{16})$/i.test(x));
+ if(hex){const x=hex.toUpperCase();return{serial:x,dev:x.length===16?x:''}}
+ const i=seg.findIndex(x=>/^(register|sn|serial|device)$/i.test(x));
+ if(i>=0&&seg[i+1])return{serial:seg[i+1].toUpperCase(),dev:''};
+ return null;
+}
 function parse(raw){
  const t=String(raw||'').trim();if(!t)return null;
+ if(/^https?:\/\//i.test(t)){const r=serialFromUrl(t);if(r)return r}
  const up=t.toUpperCase();
  if(up.startsWith('LW:')){const f=up.split(':'),dev=(f[3]||'').replace(/[^0-9A-F]/g,''),pr=(f[4]||'').replace(/[^0-9A-F]/g,'');if(dev.length===16)return{serial:dev,dev,profile:pr.length===8?pr:''}}
  const m=up.match(/DEV[\s_-]*EUI[^0-9A-F]*([0-9A-F]{2}(?:[\s:-]?[0-9A-F]{2}){7})/);
@@ -730,6 +749,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 function renderAll(){renderProdSelect();renderSession();renderPending();renderStock();renderHisto();renderProds();renderSave()}
 load();
 if(!Array.isArray(S.pending)||S.pending.some(x=>!x.key))S.pending=[];
+for(const x of S.pending)if(/^https?:\/\//i.test(x.serial||'')){const r=serialFromUrl(x.serial);if(r){x.serial=r.serial;if(x.itemId&&/^https?:/i.test(x.itemId))x.itemId=r.serial}}
 $('fRef').value=S.ref||'';$('fDest').value=S.dest||'';$('fMotif').value=S.motif||'Livraison client';
 document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
 setTab(TITLES[S.tab]?S.tab:'scan');
