@@ -86,7 +86,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
 
 <div class="main">
 <div class="top">
- <span class="crumb">Stock / <b id="crumb">Scanner</b></span><span class="sp"></span><span class="pill" id="pillStock">0 en stock</span>
+ <span class="crumb">Stock / <b id="crumb">Scanner</b></span><span class="sp"></span><span class="pill" id="pillSync" title="">…</span><span class="pill" id="pillStock">0 en stock</span>
 </div>
 
 <div class="content">
@@ -217,18 +217,19 @@ ul.list li .c{flex:1}
    <h2 style="font-size:16px">Opérateur</h2>
    <label>Prénom affiché dans les mouvements<input id="fOp" autocomplete="off" placeholder="ex. Élodie"></label>
    <h2 style="font-size:16px;margin-top:8px">Où sont les données ?</h2>
-   <p style="margin:0">Tout est enregistré <b>dans ce navigateur, sur cet appareil</b>. Un autre téléphone ou un autre navigateur voit un stock vide. Vider les données du navigateur efface le stock : faites une sauvegarde régulièrement.</p>
+   <p style="margin:0">Le stock est <b>partagé</b> : il est enregistré dans une base en ligne, protégée par le code d’accès de l’équipe, et chaque téléphone le voit à jour (relu toutes les 20 s). Sans réseau, les scans sont gardés sur l’appareil et envoyés dès le retour de la connexion.</p>
+   <button id="bForget" style="align-self:flex-start">Oublier le code sur cet appareil</button>
    <p class="hint" id="lastSave"></p>
   </div>
   <div class="card" style="display:flex;flex-direction:column;gap:12px">
    <h2 style="font-size:16px">Sauvegarde</h2>
    <button class="pri" id="bBackup">Télécharger une sauvegarde (.json)</button>
    <label>Restaurer une sauvegarde<input type="file" id="fRestore" accept="application/json,.json" style="padding-top:8px"></label>
-   <p class="hint">La restauration remplace tout le stock de cet appareil.</p>
+   <p class="hint">La restauration remplace le stock partagé de toute l’équipe.</p>
    <div class="fb" id="saveMsg" hidden></div>
    <h2 style="font-size:16px;margin-top:8px">Remise à zéro</h2>
    <div class="row"><button id="bResetStock">Vider le stock (garder les produits)</button><button id="bResetAll">Tout effacer</button></div>
-   <p class="hint" id="resetMsg">Les boîtes et l’historique sont effacés de cet appareil. Pensez à télécharger une sauvegarde avant.</p>
+   <p class="hint" id="resetMsg">Les boîtes et l’historique sont effacés pour toute l’équipe. Pensez à télécharger une sauvegarde avant.</p>
   </div>
  </div>
 </section>
@@ -237,6 +238,17 @@ ul.list li .c{flex:1}
 </div>
 </div>
 
+<div id="gate" hidden style="position:fixed;inset:0;z-index:50;background:#f8f8f8f2;display:flex;align-items:center;justify-content:center;padding:16px">
+ <form class="card" id="gateForm" style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px">
+  <div class="brand" style="padding:0"><span class="logo">E</span>Stock Europrod</div>
+  <h2 id="gateTitle" style="font-size:18px">Code d’accès</h2>
+  <p class="hint" id="gateHelp"></p>
+  <label>Code<input id="gateCode" type="password" autocomplete="current-password" minlength="6" required></label>
+  <label id="gateConfirm" hidden>Confirmer le code<input id="gateCode2" type="password" autocomplete="new-password"></label>
+  <button class="pri" type="submit">Continuer</button>
+  <p class="hint" id="gateMsg" role="status"></p>
+ </form>
+</div>
 <nav class="tabbar" aria-label="Navigation">
  <button data-tab="scan" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scanner</button>
  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg>Stock</button>
@@ -290,7 +302,7 @@ function load(){
  if(fix)persist();
 }
 let storageOk=true;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(D));storageOk=true}catch(e){storageOk=false;fb('err','Enregistrement impossible sur cet appareil<small>Mémoire du navigateur pleine ou bloquée (navigation privée ?).</small>')}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}storageOk=true;if(typeof schedulePush==='function')schedulePush()}
 try{navigator.storage?.persist?.()}catch(e){}
 
 const S={tab:'scan',mode:'in',prod:'',ref:'',dest:'',motif:'Livraison client',pending:[]};
@@ -717,6 +729,138 @@ $('fRestore').addEventListener('change',async e=>{
  }catch(err){m.className='fb err';m.textContent='Ce fichier n’est pas une sauvegarde valide.'}
 });
 
+/* ---------- base partagée Supabase ----------
+ Le stock est gardé en mémoire et en cache local ; chaque modification est envoyée à Supabase
+ (seulement les lignes changées), et le stock est relu toutes les 20 s quand rien n'est en attente.
+ Accès : en-tête x-stock-code, vérifié par la base (règles RLS). Le code n'est jamais dans le dépôt. */
+const SB={url:'https://chrqslyrbmkaozvaiggo.supabase.co',key:'sb_publishable_laQQUMrZJL88s6IorM4EMg_McQIC0j3'};
+const CODEKEY='eupstock-code';
+let sbCode='';try{sbCode=localStorage.getItem(CODEKEY)||''}catch(e){}
+let base=null,pushing=false,pushT=0,pollT=0,online=true,syncErr='';
+const TABLES=['produits','unites','mouvements','apprentissage'];
+const iso=v=>v?new Date(v).toISOString():null;
+function toRows(d){
+ const P={},U={},M={},A={};
+ for(const[id,p]of Object.entries(d.produits||{}))P[id]={id,nom:p.nom||'',fournisseur:p.fournisseur||'',categorie:p.categorie||'',seuil:Number(p.seuil)||0,ean:p.ean||null};
+ for(const[id,x]of Object.entries(d.items||{}))U[id]={id,serial:x.serial||'',dev_eui:x.devEui||'',produit_id:x.produitId,statut:x.statut||'stock',ref:x.ref||'',destination:x.destination||'',entre_le:iso(x.entreLe),sorti_le:iso(x.sortiLe)};
+ for(const m of d.mouvements||[])M[m.id]={id:m.id,type:m.type,produit_id:m.produitId||null,produit_nom:m.produitNom||'',serials:m.serials||[],qte:Number(m.qte)||0,ref:m.ref||'',destination:m.destination||'',motif:m.motif||'',par:m.par||'',date:iso(m.date)};
+ for(const[k,v]of Object.entries(d.prefixes||{}))A['p:'+k]={cle:'p:'+k,produit_id:v||''};
+ for(const[k,v]of Object.entries(d.profils||{}))A['f:'+k]={cle:'f:'+k,produit_id:v||''};
+ return{produits:P,unites:U,mouvements:M,apprentissage:A};
+}
+function fromRows(r,keep){
+ const d={v:2,produits:{},items:{},mouvements:[],prefixes:{},profils:{},operateur:keep?.operateur||'',derniereSauvegarde:keep?.derniereSauvegarde||''};
+ for(const p of r.produits)d.produits[p.id]={nom:p.nom,fournisseur:p.fournisseur,categorie:p.categorie,seuil:p.seuil,ean:p.ean||''};
+ for(const x of r.unites)d.items[x.id]={serial:x.serial,devEui:x.dev_eui,produitId:x.produit_id,statut:x.statut,ref:x.ref,destination:x.destination,entreLe:iso(x.entre_le),sortiLe:iso(x.sorti_le)};
+ for(const m of r.mouvements)d.mouvements.push({id:m.id,type:m.type,produitId:m.produit_id,produitNom:m.produit_nom,serials:m.serials||[],qte:m.qte,ref:m.ref,destination:m.destination,motif:m.motif,par:m.par,date:iso(m.date)});
+ d.mouvements.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ for(const a of r.apprentissage){if(a.cle.startsWith('p:'))d.prefixes[a.cle.slice(2)]=a.produit_id;else if(a.cle.startsWith('f:'))d.profils[a.cle.slice(2)]=a.produit_id}
+ return d;
+}
+async function sb(path,{method='GET',body,prefer,code=sbCode}={}){
+ const h={apikey:SB.key,'x-stock-code':encodeURIComponent(code),'Content-Type':'application/json'};
+ if(SB.key.startsWith('eyJ'))h.Authorization='Bearer '+SB.key;
+ if(prefer)h.Prefer=prefer;
+ const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});
+ if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(r.status+' '+t)}
+ return r.status===204||method==='DELETE'||/return=minimal/.test(prefer||'')?null:r.json();
+}
+const rpc=(fn,args={},code)=>sb('rpc/'+fn,{method:'POST',body:args,code});
+async function fetchAll(t){
+ const out=[];for(let off=0;;off+=1000){const rows=await sb(t+'?select=*&order='+(t==='apprentissage'?'cle':'id')+'&limit=1000&offset='+off);out.push(...rows);if(rows.length<1000)break}
+ return out;
+}
+function diff(){
+ if(!base)return{n:0};
+ const cur=toRows(D),up={},del={};let n=0;
+ for(const t of TABLES){
+  const pk=t==='apprentissage'?'cle':'id';up[t]=[];del[t]=[];
+  for(const[id,row]of Object.entries(cur[t]))if(JSON.stringify(row)!==JSON.stringify(base[t][id]))up[t].push(row);
+  for(const id of Object.keys(base[t]))if(!(id in cur[t]))del[t].push(id);
+  n+=up[t].length+del[t].length;up[t].pk=pk;
+ }
+ return{n,up,del,cur};
+}
+const inList=ids=>'in.('+ids.map(v=>'"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"').join(',')+')';
+async function push(){
+ if(pushing||!base||!sbCode)return;
+ const d=diff();if(!d.n){showSync();return}
+ pushing=true;showSync();
+ try{
+  for(const t of TABLES){const rows=d.up[t];for(let i=0;i<rows.length;i+=200){const part=rows.slice(i,i+200);await sb(t+'?on_conflict='+rows.pk,{method:'POST',body:part,prefer:'resolution=merge-duplicates,return=minimal'});for(const r of part)base[t][r[rows.pk]]=r}}
+  for(const t of[...TABLES].reverse()){const ids=d.del[t],pk=t==='apprentissage'?'cle':'id';for(let i=0;i<ids.length;i+=100){const part=ids.slice(i,i+100);await sb(t+'?'+pk+'='+encodeURIComponent(inList(part)),{method:'DELETE'});for(const id of part)delete base[t][id]}}
+  online=true;syncErr='';
+ }catch(e){online=false;syncErr=String(e.message||e);clearTimeout(pushT);pushT=setTimeout(push,10000)}
+ finally{pushing=false;showSync()}
+ if(online&&diff().n)schedulePush();
+}
+function schedulePush(){clearTimeout(pushT);pushT=setTimeout(push,300)}
+async function pull(force){
+ if(!sbCode||pushing||(!force&&base&&diff().n))return;
+ try{
+  const r={};for(const t of TABLES)r[t]=await fetchAll(t);
+  if(pushing||(!force&&base&&diff().n))return;
+  const fresh=fromRows(r,D);
+  base=toRows(fresh);
+  if(JSON.stringify(toRows(D))!==JSON.stringify(base)){D=fresh;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}renderAll()}
+  online=true;syncErr='';
+ }catch(e){online=false;syncErr=String(e.message||e)}
+ showSync();
+}
+function showSync(){
+ const e=$('pillSync');if(!e)return;
+ const n=base?diff().n:0;
+ e.className='pill '+(!online?'t-err':n||pushing?'t-warn':'t-ok');
+ e.textContent=!sbCode?'Non connecté':!online?'Hors ligne'+(n?' · '+n+' en attente':''):pushing||n?'Envoi…':'Synchronisé';
+ e.title=syncErr;
+}
+/* première synchro : base vide et stock local présent -> le stock local est envoyé (import) ;
+ sinon la base fait foi et une copie du stock local est gardée sur l'appareil */
+async function firstSync(){
+ const r={};for(const t of TABLES)r[t]=await fetchAll(t);
+ const serverEmpty=!r.produits.length&&!r.unites.length&&!r.mouvements.length;
+ if(serverEmpty){base={produits:{},unites:{},mouvements:{},apprentissage:{}};await push();return}
+ const loc=toRows(D);
+ if(Object.keys(loc.unites).length||Object.keys(loc.mouvements).length){try{localStorage.setItem(KEY+'-copie-avant-synchro',JSON.stringify(D))}catch(e){}}
+ const fresh=fromRows(r,D);base=toRows(fresh);D=fresh;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
+ renderAll();showSync();
+}
+async function startSync(){
+ showSync();
+ if(!sbCode){openGate();return}
+ try{
+  const ok=await rpc('code_ok',{});
+  if(ok!==true){sbCode='';try{localStorage.removeItem(CODEKEY)}catch(e){}openGate('Le code d’accès a changé ou n’est plus valable.');return}
+  await firstSync();online=true;
+ }catch(e){online=false;syncErr=String(e.message||e);showSync()}
+ clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)pull()},20000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&base)pull()});
+window.addEventListener('online',()=>{if(base)push()});
+
+/* écran du code d'accès */
+let gateNew=false;
+async function openGate(msg){
+ $('gate').hidden=false;$('gateMsg').textContent=msg||'';$('gateCode').value='';$('gateCode2').value='';
+ try{gateNew=!(await rpc('code_defini',{},''))}catch(e){gateNew=false;$('gateMsg').textContent='Base injoignable pour l’instant. Vérifiez la connexion internet.'}
+ $('gateTitle').textContent=gateNew?'Choisir le code d’accès de l’équipe':'Code d’accès';
+ $('gateHelp').textContent=gateNew?'Premier lancement : ce code protège le stock partagé. Donnez-le ensuite aux personnes qui gèrent le stock. Il ne pourra pas être changé depuis l’appli.':'Saisissez le code d’accès de l’équipe. Il est demandé une seule fois sur cet appareil.';
+ $('gateConfirm').hidden=!gateNew;$('gateCode').focus();
+}
+$('gateForm').addEventListener('submit',async e=>{
+ e.preventDefault();const c=$('gateCode').value.trim();
+ if(c.length<6){$('gateMsg').textContent='6 caractères minimum.';return}
+ if(gateNew&&c!==$('gateCode2').value.trim()){$('gateMsg').textContent='Les deux codes ne correspondent pas.';return}
+ $('gateMsg').textContent='Vérification…';
+ try{
+  if(gateNew){const done=await rpc('definir_code',{code:encodeURIComponent(c)},'');if(!done){gateNew=false}}
+  const ok=await rpc('code_ok',{},c);
+  if(ok!==true){$('gateMsg').textContent='Code incorrect.';return}
+  sbCode=c;try{localStorage.setItem(CODEKEY,c)}catch(e){}
+  $('gate').hidden=true;startSync();
+ }catch(err){$('gateMsg').textContent='Erreur : '+(err.message||err)}
+});
+
 /* ---------- remise à zéro (2 appuis pour confirmer) ---------- */
 let resetArm='',resetT;
 function reset(kind){
@@ -730,6 +874,7 @@ function reset(kind){
  $('resetMsg').textContent=kind==='all'?'Tout a été effacé.':'Stock vidé : les produits et leurs codes-barres sont conservés.';renderAll();
 }
 $('bResetStock').addEventListener('click',()=>reset('stock'));
+$('bForget').addEventListener('click',()=>{sbCode='';base=null;try{localStorage.removeItem(CODEKEY)}catch(e){}clearInterval(pollT);showSync();openGate()});
 $('bResetAll').addEventListener('click',()=>reset('all'));
 
 /* ---------- événements ---------- */
@@ -771,6 +916,7 @@ for(const x of S.pending)if(/^https?:\/\//i.test(x.serial||'')){const r=serialFr
 $('fRef').value=S.ref||'';$('fDest').value=S.dest||'';$('fMotif').value=S.motif||'Livraison client';
 document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
 setTab(TITLES[S.tab]?S.tab:'scan');
+startSync();
 }
 </script>
 </body>
