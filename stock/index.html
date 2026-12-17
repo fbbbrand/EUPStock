@@ -133,6 +133,7 @@ ul.list li .c{flex:1}
     <h2 id="sessTitle" style="font-size:16px">Réception de matériel</h2>
     <div class="row">
      <label id="lProd"><span id="lProdTxt">Produit</span><select id="fProd"></select></label>
+     <div id="quickNew" class="row" hidden style="flex-basis:100%;align-items:end"><label>Nom du nouveau produit<input id="qNom" autocomplete="off" placeholder="ex. CoolMaster B"></label><label>Fournisseur<input id="qFour" autocomplete="off" placeholder="ex. CoolAutomation"></label><button class="pri" type="button" id="bQuickNew" style="flex:0 0 auto">Créer</button></div>
      <label id="lRef">BL ou commande<input id="fRef" placeholder="ex. BDL-20270122-1" autocomplete="off"></label>
      <label id="lDest" hidden>Destination (client, chantier, affaire)<input id="fDest" placeholder="ex. Hôtel Les Tilleuls" autocomplete="off"></label>
      <label id="lMotif" hidden>Motif<select id="fMotif"><option>Livraison client</option><option>Casse / hors service</option><option>Retour fournisseur</option><option>Prêt ou démo</option><option>Autre</option></select></label>
@@ -156,7 +157,7 @@ ul.list li .c{flex:1}
      <input type="file" id="fPhoto" accept="image/*" hidden>
     </div>
     <div id="qtyZone" class="row" hidden style="align-items:end">
-     <label>Quantité sans n° de série<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+     <label>Quantité (boîtes sans code ni n° de série)<input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
      <button class="pri" id="bQty" style="flex:0 0 auto">Ajouter la quantité</button>
     </div>
     <div class="fb" id="fb" role="status" aria-live="polite" hidden></div>
@@ -391,8 +392,8 @@ const MODES={
  find:{t:'Retrouver',h:"Scannez un n° de série pour voir son parcours, ou un code de boîte pour voir le stock du modèle.",v:''}
 };
 function renderProdSelect(){
- const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Selon le code scanné',inv:'Tout le stock',out:'Aucun'}[S.mode]||'Aucun')+'</option>'+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
- sel.value=D.produits[S.prod]?S.prod:'';S.prod=sel.value;
+ const sel=$('fProd');sel.innerHTML='<option value="">'+({in:'Selon le code scanné',inv:'Tout le stock',out:'Aucun'}[S.mode]||'Aucun')+'</option>'+(S.mode==='in'||S.mode==='inv'?'<option value="__new">+ Nouveau produit (sans code-barres)…</option>':'')+prodList().map(p=>'<option value="'+esc(p.id)+'">'+esc(pName(p))+'</option>').join('');
+ sel.value=D.produits[S.prod]?S.prod:'';S.prod=sel.value;$('quickNew').hidden=true;
 }
 function renderSession(){
  const m=MODES[S.mode];
@@ -400,7 +401,8 @@ function renderSession(){
  $('lProd').hidden=S.mode==='find';
  $('lProdTxt').textContent=S.mode==='in'?'Produit (facultatif : impose le modèle des scans)':S.mode==='inv'?'Périmètre':'Produit (pour sortir une quantité sans scanner)';
  $('lRef').hidden=S.mode!=='in';$('lDest').hidden=S.mode!=='out';$('lMotif').hidden=S.mode!=='out';
- $('qtyZone').hidden=!(S.prod&&(S.mode==='in'||S.mode==='out'));
+ $('qtyZone').hidden=!(S.prod&&S.mode!=='find');
+ $('bQty').textContent=S.mode==='inv'?'Compter cette quantité':'Ajouter la quantité';
  $('pendBtns').hidden=S.mode==='find';$('pendN').hidden=S.mode==='find';
  $('pendTitle').textContent=S.mode==='find'?'Résultat':S.mode==='inv'?'Comptés':'À valider';
  $('findRes').hidden=S.mode!=='find';
@@ -425,7 +427,7 @@ function renderPending(){
 /* inventaire : compté vs attendu par produit */
 function invTable(){
  const scope=S.prod?[S.prod]:[...new Set([...Object.keys(D.produits)])];
- return scope.map(pid=>{const exp=stockOf(pid),cnt=S.pending.filter(x=>x.ok&&x.pid===pid).length;return{pid,exp,cnt,d:cnt-exp}}).filter(r=>r.exp||r.cnt);
+ return scope.map(pid=>{const exp=stockOf(pid),cnt=S.pending.filter(x=>x.ok&&x.pid===pid).reduce((n,x)=>n+(x.qty||1),0);return{pid,exp,cnt,d:cnt-exp}}).filter(r=>r.exp||r.cnt);
 }
 function renderInv(){
  const r=$('invRep'),T=invTable();r.hidden=false;
@@ -543,7 +545,7 @@ function validateInv(now){
    const cand=stockItems(r.pid).filter(([id])=>!seen.has(id)).sort((a,b)=>(a[1].serial?1:0)-(b[1].serial?1:0));
    for(const[id,x]of cand.slice(0,-r.d)){x.statut='perdu';x.maj=now;if(x.serial)serials.push(x.serial)}
   }else{ // surplus : unités ajoutées, avec leur n° s'il a été scanné
-   const extra=S.pending.filter(x=>x.pid===r.pid&&!x.itemId).slice(0,r.d);
+   const extra=S.pending.filter(x=>x.pid===r.pid&&!x.itemId).flatMap(x=>x.qty?Array.from({length:x.qty},()=>({serial:''})):[x]).slice(0,r.d);
    for(const x of extra){const id=x.serial&&!D.items[x.serial]?x.serial:'u-'+uid();D.items[id]={serial:id.startsWith('u-')?'':x.serial,produitId:r.pid,statut:'stock',ref:'Inventaire',destination:'',entreLe:now,maj:now};if(!id.startsWith('u-'))serials.push(x.serial)}
   }
   addMove({type:'ajustement',produitId:r.pid,produitNom:nameOf(r.pid),serials,qte:r.d,ref:'Inventaire',destination:'',motif:r.d<0?'Manquant à l’inventaire':'Surplus à l’inventaire'});
@@ -880,7 +882,15 @@ $('bResetAll').addEventListener('click',()=>reset('all'));
 /* ---------- événements ---------- */
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setMode(b.dataset.mode)});
-$('fProd').addEventListener('change',e=>{S.prod=e.target.value;invArm=0;renderSession();renderPending();saveUi()});
+$('fProd').addEventListener('change',e=>{
+ if(e.target.value==='__new'){$('quickNew').hidden=false;$('qNom').focus();return}
+ $('quickNew').hidden=true;S.prod=e.target.value;invArm=0;renderSession();renderPending();saveUi()});
+$('bQuickNew').addEventListener('click',()=>{
+ const nom=$('qNom').value.trim();if(!nom){$('qNom').focus();return}
+ const id=uid();D.produits[id]={nom,fournisseur:$('qFour').value.trim().toUpperCase(),categorie:'',seuil:0,ean:''};persist();
+ $('qNom').value='';$('qFour').value='';S.prod=id;invArm=0;renderAll();saveUi();
+ say(true,'Produit créé',nameOf(id)+' · indiquez la quantité');$('fQty').focus();
+});
 ['fRef','fDest','fMotif'].forEach(i=>$(i).addEventListener('input',saveUi));
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';handleCode(v)}});
 $('bAdd').addEventListener('click',()=>{const v=$('code').value;$('code').value='';handleCode(v)});
