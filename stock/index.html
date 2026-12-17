@@ -170,7 +170,7 @@ ul.list li .c{flex:1}
    <ul class="list" id="pend"></ul>
    <div id="batchBox" hidden style="display:flex;flex-direction:column;gap:8px">
     <label><span id="batchTxt"></span><select id="fBatch"></select></label>
-    <div id="newBox" class="row" hidden><label>Nom du modèle<input id="nNom" autocomplete="off" placeholder="ex. TEMP 4"></label><label>Fournisseur<input id="nFour" autocomplete="off" placeholder="ex. ADEUNIS"></label></div>
+    <div id="newBox" class="row" hidden><label>Nom du modèle<input id="nNom" autocomplete="off" placeholder="ex. TEMP 4"></label><label>Fournisseur<input id="nFour" autocomplete="off" placeholder="ex. ADEUNIS"></label><button class="pri" type="button" id="bNewBatch" style="flex:0 0 auto;align-self:end">Créer et associer</button></div>
    </div>
    <p class="hint" id="pendEmpty">Rien de scanné pour l'instant.</p>
    <div id="invRep" hidden></div>
@@ -908,7 +908,23 @@ $('bQty').addEventListener('click',()=>{
  }else S.pending.unshift({key:uid(),pid,qty:n,ok:true,msg:'OK',t:Date.now()});
  say(true,n+' × '+nameOf(pid));renderPending();saveUi();
 });
-$('fBatch').addEventListener('change',()=>{$('newBox').hidden=$('fBatch').value!=='__new';if(!$('newBox').hidden)$('nNom').focus()});
+/* produit choisi pour les boîtes non reconnues : appliqué tout de suite, et le code de la boîte est mémorisé,
+ pour continuer à scanner sans valider */
+function assignBatch(pid){
+ const L=S.pending.filter(x=>x.ok&&!x.pid);if(!L.length||!D.produits[pid])return;
+ const gt=[...new Set(L.map(x=>x.gtin).filter(Boolean))];
+ for(const x of L){if(gt.length>1&&x.gtin&&x.gtin!==gt[0])continue;x.pid=pid;if(x.serial)learn(x,pid)}
+ if(gt.length&&!D.produits[pid].ean&&!modelOf({serial:gt[0]}))D.produits[pid].ean=gt[0];
+ persist();$('fBatch').value='';renderPending();saveUi();
+ const rest=S.pending.filter(x=>x.ok&&!x.pid).length;
+ say(true,'Associé à '+nameOf(pid),gt.length?'Code '+gt[0]+' mémorisé : les prochaines boîtes seront reconnues'+(rest?' · '+rest+' boîte(s) d’un autre modèle restent à préciser':''):'');
+}
+$('fBatch').addEventListener('change',()=>{const v=$('fBatch').value;$('newBox').hidden=v!=='__new';if(v==='__new'){$('nNom').focus();return}if(v)assignBatch(v)});
+$('bNewBatch').addEventListener('click',()=>{
+ const nom=$('nNom').value.trim();if(!nom){$('nNom').focus();return}
+ const id=uid();D.produits[id]={nom,fournisseur:$('nFour').value.trim().toUpperCase(),categorie:'',seuil:0,ean:''};
+ $('nNom').value='';$('nFour').value='';$('newBox').hidden=true;assignBatch(id);renderProdSelect();
+});
 $('pend').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.pending.splice(+b.dataset.rm,1);invArm=0;renderPending();saveUi()}});
 $('bClear').addEventListener('click',()=>{S.pending=[];invArm=0;renderPending();saveUi()});
 $('bVal').addEventListener('click',validate);
